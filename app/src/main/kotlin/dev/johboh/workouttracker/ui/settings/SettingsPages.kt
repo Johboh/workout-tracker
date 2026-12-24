@@ -171,6 +171,7 @@ private fun CelebrationsPage(vm: SettingsViewModel) {
 private fun ServerPage(vm: SettingsViewModel, onOpenSyncStatus: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val data by vm.data.collectAsStateWithLifecycle()
+    val withLocalNetwork = rememberWithLocalNetwork()
     SettingsGroup("Sync") {
         (data.sync.lastResult as? SyncResult.Failed)?.let { SettingsNote("The last sync failed: ${it.message}", error = true) }
         if (data.sync.lastResult == SyncResult.Offline) {
@@ -183,7 +184,7 @@ private fun ServerPage(vm: SettingsViewModel, onOpenSyncStatus: () -> Unit) {
             onOpenSyncStatus,
         )
         OutlinedButton(
-            onClick = vm::syncNow,
+            onClick = { withLocalNetwork(state.savedUrl, vm::syncNow) },
             enabled = !data.sync.running,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).testTag("sync_now"),
         ) { Text(if (data.sync.running) "Syncing…" else "Sync now") }
@@ -200,13 +201,13 @@ private fun ServerPage(vm: SettingsViewModel, onOpenSyncStatus: () -> Unit) {
                 label = { Text("Server address") },
                 singleLine = true,
                 isError = state.error != null,
-                supportingText = { Text(state.error ?: "Your own Workout Tracker server, such as http://192.168.1.10:8080") },
+                supportingText = { Text(state.error ?: "Your own Workout Tracker server, such as https://workouts.example.com") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth().testTag("server_url"),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = vm::save,
+                    onClick = { withLocalNetwork(state.urlInput, vm::save) },
                     enabled = state.urlInput.trim() != state.savedUrl,
                     modifier = Modifier.testTag("save_server_url"),
                 ) { Text("Save") }

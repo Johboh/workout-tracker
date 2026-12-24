@@ -13,11 +13,17 @@ class ServerUrlTest {
     }
 
     @Test fun `lower-cases scheme and host and keeps port`() {
-        assertEquals(Valid("http://192.168.1.10:8000"), ServerUrl.parse("HTTP://192.168.1.10:8000"))
+        assertEquals(Valid("https://192.168.1.10:8000"), ServerUrl.parse("HTTPS://192.168.1.10:8000"))
         assertEquals(Valid("https://host.example"), ServerUrl.parse("https://HOST.example"))
     }
 
-    @Test fun `rejects what is not an http address`() {
+    @Test fun `plain http is refused, except to the device itself`() {
+        assertEquals(Invalid("The address must start with https://"), ServerUrl.parse("http://192.168.1.10:8000"))
+        assertEquals(Invalid("The address must start with https://"), ServerUrl.parse("http://workouts.example"))
+        assertEquals(Valid("http://127.0.0.1:8000"), ServerUrl.parse("http://127.0.0.1:8000"))
+    }
+
+    @Test fun `rejects what is not an address`() {
         listOf(
             "",
             "   ",

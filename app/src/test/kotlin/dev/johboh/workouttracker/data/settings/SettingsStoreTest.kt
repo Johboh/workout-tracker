@@ -39,11 +39,11 @@ class SettingsStoreTest {
     }
 
     @Test fun `a new install gets its updates from GitHub, also once it has a server`() = runTest {
-        assertEquals(UpdateSource.GitHub to UpdateSource.GitHub, source("u1.preferences_pb", {}) { setServerUrl("http://192.168.1.10:8000") })
+        assertEquals(UpdateSource.GitHub to UpdateSource.GitHub, source("u1.preferences_pb", {}) { setServerUrl("https://192.168.1.10:8000") })
     }
 
     @Test fun `an app that got its updates from its server keeps doing so, until changed`() = runTest {
-        val url = "http://192.168.1.10:8000"
+        val url = "https://192.168.1.10:8000"
         assertEquals(UpdateSource.Server to UpdateSource.Server, source("u2.preferences_pb", { setServerUrl(url) }))
         assertEquals(UpdateSource.Server to UpdateSource.GitHub, source("u3.preferences_pb", { setServerUrl(url) }) { setUpdateSource(UpdateSource.GitHub) })
     }
@@ -123,14 +123,14 @@ class SettingsStoreTest {
 
         val scope1 = CoroutineScope(Dispatchers.IO + SupervisorJob())
         val first = open(file, scope1)
-        val result = first.setServerUrl(" http://192.168.1.10:8000/ ")
-        assertEquals(ServerUrl.Result.Valid("http://192.168.1.10:8000"), result)
+        val result = first.setServerUrl(" https://192.168.1.10:8000/ ")
+        assertEquals(ServerUrl.Result.Valid("https://192.168.1.10:8000"), result)
         // Only one DataStore may own a file at a time: close the first, as a process death would.
         scope1.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin()
 
         val scope2 = CoroutineScope(Dispatchers.IO + SupervisorJob())
         val reopened = open(file, scope2)
-        assertEquals("http://192.168.1.10:8000", reopened.serverUrl.first())
+        assertEquals("https://192.168.1.10:8000", reopened.serverUrl.first())
         scope2.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin()
     }
 

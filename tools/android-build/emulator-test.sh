@@ -6,7 +6,7 @@
 #   tools/android-build/emulator-test.sh --no-build -e class dev.johboh.workouttracker.BenchNotchTest
 # Anything after the options goes to `am instrument` (-e class ..., -e package ...). The e2e tests
 # sync the exercise library from a real server (GET only), at the address saved in the debug app: the
-# app's tests leave it at WORKOUT_SERVER (http://... or https://...), so give that with --all.
+# app's tests leave it at WORKOUT_SERVER (https://...), so give that with --all.
 #
 # The emulator can run on another computer, reached through an SSH tunnel to its adb server
 # (ssh -N -R 5038:127.0.0.1:5037 <this computer>, on the one with the emulator). A phone may be attached
