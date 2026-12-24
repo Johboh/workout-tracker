@@ -1,0 +1,147 @@
+{
+ "name": "Power & EMOM",
+ "from_workout_start": 1772470800000,
+ "from_date": "2026-03-02",
+ "blocks": [
+  {
+   "type": "exercise",
+   "exercises": [
+    {
+     "exercise": "Rowing (Machine)",
+     "sets": [
+      {
+       "distanceKM": 1.5,
+       "time": "00:06:30"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "exercise",
+   "exercises": [
+    {
+     "exercise": "Pull-Up",
+     "sets": [
+      {
+       "reps": 7,
+       "extraWeight": 0,
+       "max": true
+      },
+      {
+       "reps": 6,
+       "extraWeight": 0,
+       "max": true
+      },
+      {
+       "reps": 5,
+       "extraWeight": 0,
+       "max": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "exercise",
+   "exercises": [
+    {
+     "exercise": "Romanian Deadlift",
+     "sets": [
+      {
+       "weight": 60,
+       "reps": 10
+      },
+      {
+       "weight": 60,
+       "reps": 10
+      },
+      {
+       "weight": 60,
+       "reps": 10
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "exercise",
+   "exercises": [
+    {
+     "exercise": "Hanging Leg Raise",
+     "sets": [
+      {
+       "reps": 12,
+       "extraWeight": 0
+      },
+      {
+       "reps": 12,
+       "extraWeight": 0
+      },
+      {
+       "reps": 12,
+       "extraWeight": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "emom",
+   "rounds": 5,
+   "exercises": [
+    {
+     "exercise": "Suitcase Carry",
+     "sets": [
+      {
+       "weight": 20,
+       "distanceM": 30
+      },
+      {
+       "weight": 20,
+       "distanceM": 30
+      },
+      {
+       "weight": 20,
+       "distanceM": 30
+      },
+      {
+       "weight": 20,
+       "distanceM": 30
+      },
+      {
+       "weight": 20,
+       "distanceM": 30
+      }
+     ]
+    },
+    {
+     "exercise": "Plank",
+     "sets": [
+      {
+       "extraWeight": 0,
+       "time": "00:00:40"
+      },
+      {
+       "extraWeight": 0,
+       "time": "00:00:40"
+      },
+      {
+       "extraWeight": 0,
+       "time": "00:00:40"
+      },
+      {
+       "extraWeight": 0,
+       "time": "00:00:40"
+      },
+      {
+       "extraWeight": 0,
+       "time": "00:00:40"
+      }
+     ]
+    }
+   ],
+   "interval_seconds": 60
+  }
+ ]
+}

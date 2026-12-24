@@ -1,0 +1,92 @@
+{
+ "name": "Hybrid circuit",
+ "from_workout_start": 1772643600000,
+ "from_date": "2026-03-04",
+ "blocks": [
+  {
+   "type": "exercise",
+   "exercises": [
+    {
+     "exercise": "Rowing (Machine)",
+     "sets": [
+      {
+       "distanceKM": 1.5,
+       "time": "00:06:30"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "circuit",
+   "rounds": 2,
+   "exercises": [
+    {
+     "exercise": "Ski-Erg",
+     "sets": [
+      {
+       "distanceKM": 0.4,
+       "time": "00:01:50"
+      },
+      {
+       "distanceKM": 0.4,
+       "time": "00:01:48"
+      }
+     ]
+    },
+    {
+     "exercise": "Sandbag Lunge",
+     "sets": [
+      {
+       "weight": 15,
+       "distanceM": 20
+      },
+      {
+       "weight": 15,
+       "distanceM": 20
+      }
+     ]
+    },
+    {
+     "exercise": "Kettlebell Swing",
+     "sets": [
+      {
+       "weight": 16,
+       "reps": 15
+      },
+      {
+       "weight": 16,
+       "reps": 15
+      }
+     ]
+    },
+    {
+     "exercise": "Wall Ball",
+     "sets": [
+      {
+       "weight": 5,
+       "reps": 12
+      },
+      {
+       "weight": 5,
+       "reps": 12
+      }
+     ]
+    },
+    {
+     "exercise": "Farmers Walk",
+     "sets": [
+      {
+       "weight": 20,
+       "distanceM": 40
+      },
+      {
+       "weight": 20,
+       "distanceM": 30
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,108 @@
+[
+ {
+  "name": "Farmers Walk",
+  "type": "strength",
+  "fields": [
+   "weight",
+   "distanceM"
+  ],
+  "volume_factor": 2
+ },
+ {
+  "name": "Hanging Leg Raise",
+  "type": "strength",
+  "fields": [
+   "bodyweight",
+   "extraWeight",
+   "reps"
+  ],
+  "volume_factor": 1
+ },
+ {
+  "name": "Kettlebell Swing",
+  "type": "strength",
+  "fields": [
+   "weight",
+   "reps"
+  ],
+  "volume_factor": 1
+ },
+ {
+  "name": "Plank",
+  "type": "strength",
+  "fields": [
+   "bodyweight",
+   "extraWeight",
+   "time"
+  ],
+  "volume_factor": 1
+ },
+ {
+  "name": "Pull-Up",
+  "type": "strength",
+  "fields": [
+   "bodyweight",
+   "extraWeight",
+   "reps"
+  ],
+  "volume_factor": 1
+ },
+ {
+  "name": "Romanian Deadlift",
+  "type": "strength",
+  "fields": [
+   "weight",
+   "reps"
+  ],
+  "volume_factor": 1
+ },
+ {
+  "name": "Sandbag Lunge",
+  "type": "strength",
+  "fields": [
+   "weight",
+   "distanceM"
+  ],
+  "volume_factor": 1
+ },
+ {
+  "name": "Suitcase Carry",
+  "type": "strength",
+  "fields": [
+   "weight",
+   "distanceM"
+  ],
+  "volume_factor": 2
+ },
+ {
+  "name": "Wall Ball",
+  "type": "strength",
+  "fields": [
+   "weight",
+   "reps"
+  ],
+  "volume_factor": 1
+ },
+ {
+  "name": "Rowing (Machine)",
+  "type": "cardio",
+  "fields": [
+   "distanceKM",
+   "rpm",
+   "time-per-500",
+   "calories",
+   "time"
+  ],
+  "volume_factor": 1
+ },
+ {
+  "name": "Ski-Erg",
+  "type": "cardio",
+  "fields": [
+   "distanceKM",
+   "calories",
+   "time"
+  ],
+  "volume_factor": 1
+ }
+]
