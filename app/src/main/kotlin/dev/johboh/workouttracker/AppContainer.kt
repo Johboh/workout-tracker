@@ -154,6 +154,7 @@ class AppContainer(context: Context) {
             },
             baseUrl = { settings.serverUrl.first() },
             scope = appScope,
+            busy = { sessions.current() != null },
         )
     }
 

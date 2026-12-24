@@ -29,7 +29,7 @@ on a computer of your own. The exercises and their instructions come from it.
    [how to get such an address](https://github.com/Johboh/workout-tracker-backend#an-address-for-the-app).
    If the server is on your home network, Android 17 asks if the app may reach devices there. Allow it.
 
-The app looks for a newer version when it starts, and can install it itself (Android 9 or later). It checks
+The app looks for a newer version when you open it, and can install it itself (Android 9 or later). It checks
 that the download is complete, newer, and signed with the same key as the app you have.
 
 > [!NOTE]

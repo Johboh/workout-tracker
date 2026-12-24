@@ -127,5 +127,5 @@ fun UpdatesGroup(u: UpdateController, source: UpdateSource?, onSource: (UpdateSo
             Button(onClick = { u.showPrompt() }, enabled = progress == null) { Text("Update") }
         }
     }
-    SettingsNote("The app looks for a newer version when it starts. Updating keeps your data.")
+    SettingsNote("The app looks for a newer version when you open it. Updating keeps your data.")
 }

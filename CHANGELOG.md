@@ -3,6 +3,10 @@
 Every line under a version is shown in the app's update dialog, so keep them short and about the app.
 Changes that are not released yet go under `## Unreleased`, at the top.
 
+## Unreleased
+
+- Looks for a newer version whenever you open the app, not only after it has been closed, and not during a workout
+
 ## 0.3.1
 
 - The server's address has to start with https://, and the app says so

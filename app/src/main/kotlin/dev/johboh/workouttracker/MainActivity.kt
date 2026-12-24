@@ -26,8 +26,6 @@ class MainActivity : ComponentActivity() {
         val hasSession = container.hasSession
         splash.setKeepOnScreenCondition { hasSession.value == null }
         enableEdgeToEdge()
-        // A newer release on the server offers itself (once per process start).
-        container.updates.startupCheck()
         // Not again when the activity is recreated with the same intent (rotation).
         if (savedInstanceState == null) startFrom(intent)
         setContent {
@@ -39,6 +37,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // A newer release offers itself, wherever the app gets its updates from.
+        container.updates.opened()
     }
 
     override fun onNewIntent(intent: Intent) {

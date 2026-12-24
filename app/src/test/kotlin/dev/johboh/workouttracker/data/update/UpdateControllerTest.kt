@@ -48,9 +48,11 @@ class UpdateControllerTest {
             "sha256": "ab", "url": "/app/workout-tracker-0.2.$code.apk", "published_at": "2026-12-14T15:00:00+01:00"}"""
 
     @Volatile private var source = UpdateSource.Server
+    @Volatile private var busy = false
+    @Volatile private var now = 1_800_000_000_000L
 
     private fun controller(installer: Installer?) =
-        UpdateController(ApiClient({ url }), GitHubReleases("$url/github/latest.json"), { source }, installer, { url }, scope)
+        UpdateController(ApiClient({ url }), GitHubReleases("$url/github/latest.json"), { source }, installer, { url }, scope, { busy }, { now })
 
     private fun respond(code: Int, body: String) = server.enqueue(MockResponse.Builder().code(code).body(body).build())
 
@@ -60,26 +62,78 @@ class UpdateControllerTest {
         withTimeout(5_000) { awaitCheck() }
     }
 
-    @Test fun `a newer release is offered once at start`() {
+    @Test fun `a newer release is offered when the app opens`() {
         respond(200, release(60))
         val installer = FakeInstaller(50)
         val u = controller(installer)
-        u.checked { startupCheck() }
+        u.checked { opened() }
         assertEquals(60L, u.available.value?.versionCode)
         assertEquals(60L, u.prompt.value?.versionCode)
         assertEquals("/app/latest?since=50", server.takeRequest().target)
-        // Later: gone until the next start; a second startup check in the same process does nothing.
+        // Opened again soon after: not asked again.
         u.dismiss()
-        u.startupCheck()
+        u.opened()
         assertNull(u.prompt.value)
         assertEquals(1, server.requestCount)
+    }
+
+    @Test fun `an app that stays in memory asks again after an hour, and offers what was put off after a day`() {
+        val u = controller(FakeInstaller(50))
+        respond(200, release(60))
+        u.checked { opened() }
+        u.dismiss()
+        now += UpdateController.CHECK_EVERY_MS
+        respond(200, release(60))
+        u.checked { opened() }
+        assertEquals(2, server.requestCount)
+        assertNull("put off", u.prompt.value)
+        assertEquals("Settings still has it", 60L, u.available.value?.versionCode)
+        now += UpdateController.CHECK_EVERY_MS
+        respond(200, release(61))
+        u.checked { opened() }
+        assertEquals("a newer one", 61L, u.prompt.value?.versionCode)
+        u.dismiss()
+        now += UpdateController.LATER_MS
+        respond(200, release(61))
+        u.checked { opened() }
+        assertEquals("a day later", 61L, u.prompt.value?.versionCode)
+    }
+
+    @Test fun `Check for updates offers what was put off at once`() {
+        val u = controller(FakeInstaller(50))
+        respond(200, release(60))
+        u.checked { opened() }
+        u.dismiss()
+        respond(200, release(60))
+        u.checked { checkNow() }
+        assertEquals(60L, u.prompt.value?.versionCode)
+    }
+
+    @Test fun `nothing is asked during a workout, but at the first opening after it`() {
+        val u = controller(FakeInstaller(50))
+        busy = true
+        u.checked { opened() }
+        assertEquals(0, server.requestCount)
+        busy = false
+        respond(200, release(60))
+        u.checked { opened() }
+        assertEquals(60L, u.prompt.value?.versionCode)
+    }
+
+    @Test fun `without an answer the next opening asks again`() {
+        val u = UpdateController(ApiClient({ "http://127.0.0.1:1" }), GitHubReleases("http://127.0.0.1:1/latest.json"), { source }, FakeInstaller(50), { url }, scope, now = { now })
+        u.checked { opened() }
+        assertEquals("Could not reach the server to check for updates", u.status.value)
+        source = UpdateSource.GitHub
+        u.checked { opened() }
+        assertEquals("Could not reach GitHub to check for updates", u.status.value)
     }
 
     @Test fun `the release says what changed since the installed version`() {
         respond(200, release(60).dropLast(1) + """, "changes": [{"version_code": 60, "note": "The history marks personal records"},
             {"version_code": 58, "note": "Double tap on the workout's last set to finish"}]}""")
         val u = controller(FakeInstaller(57))
-        u.checked { startupCheck() }
+        u.checked { opened() }
         assertEquals("/app/latest?since=57", server.takeRequest().target)
         assertEquals(listOf(60L, 58L), u.prompt.value?.changes?.map { it.versionCode })
         assertEquals("The history marks personal records", u.prompt.value?.changes?.first()?.note)
@@ -105,7 +159,7 @@ class UpdateControllerTest {
     @Test fun `no release on the server is not an error to show at start`() {
         respond(404, """{"error": "no release published"}""")
         val u = controller(FakeInstaller(50))
-        u.checked { startupCheck() }
+        u.checked { opened() }
         assertNull(u.prompt.value)
         assertEquals("No release on the server yet", u.status.value)
     }
@@ -114,7 +168,7 @@ class UpdateControllerTest {
         respond(200, release(60))
         val installer = FakeInstaller(50)
         val u = controller(installer)
-        u.checked { startupCheck() }
+        u.checked { opened() }
         u.install()
         withTimeout(5_000) { u.status.first { it == "Confirm the update in Android's dialog" } }
         assertEquals(listOf(60L), installer.installed.map { it.versionCode })
@@ -124,7 +178,7 @@ class UpdateControllerTest {
         source = UpdateSource.GitHub
         respond(200, release(60).dropLast(1) + """, "changes": [{"version_code": 60, "note": "New"}, {"version_code": 50, "note": "Had it"}]}""")
         val u = controller(FakeInstaller(50))
-        u.checked { startupCheck() }
+        u.checked { opened() }
         assertEquals("/github/latest.json", server.takeRequest().target)
         assertEquals(listOf("New"), u.prompt.value?.changes?.map { it.note })
     }
@@ -146,7 +200,7 @@ class UpdateControllerTest {
     @Test fun `picking another source drops the last one's offer and asks the new one`() {
         respond(200, release(60))
         val u = controller(FakeInstaller(50))
-        u.checked { startupCheck() }
+        u.checked { opened() }
         assertEquals(60L, u.available.value?.versionCode)
         source = UpdateSource.GitHub
         respond(200, release(50))
@@ -166,7 +220,7 @@ class UpdateControllerTest {
 
     @Test fun `without an installer (debug builds) nothing is asked`() {
         val u = controller(null)
-        u.startupCheck()
+        u.opened()
         u.checkNow()
         assertEquals(0, server.requestCount)
         assertEquals(false, u.supported)

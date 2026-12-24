@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * In-app updates, from GitHub or the user's server ([UpdateSource]): checked once when the app starts
+ * In-app updates, from GitHub or the user's server ([UpdateSource]): checked when the app is opened
  * and from Settings. A newer release than this app offers itself in a dialog; Update downloads, checks and
  * installs it ([AppUpdater]). Release builds only: [updater] is null for debug builds (another
  * package) and on Android 8, and then nothing happens.
@@ -23,6 +23,9 @@ class UpdateController(
     private val updater: Installer?,
     private val baseUrl: suspend () -> String,
     private val scope: CoroutineScope,
+    /** A workout is going: not the moment to offer an update. */
+    private val busy: suspend () -> Boolean = { false },
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     val supported: Boolean get() = updater != null
 
@@ -33,7 +36,7 @@ class UpdateController(
     private val _available = MutableStateFlow<ReleaseDto?>(null)
     val available: StateFlow<ReleaseDto?> = _available.asStateFlow()
 
-    /** The update dialog: opened by the startup check, or by Update in Settings. */
+    /** The update dialog: opened by the check when the app opens, or by Update in Settings. */
     private val _prompt = MutableStateFlow<ReleaseDto?>(null)
     val prompt: StateFlow<ReleaseDto?> = _prompt.asStateFlow()
 
@@ -48,16 +51,26 @@ class UpdateController(
     private val _checking = MutableStateFlow(false)
     val checking: StateFlow<Boolean> = _checking.asStateFlow()
 
-    private var startedUp = false
+    /** When a source last answered, and what the user put off, both while the process lives. */
+    @Volatile private var answeredAt: Long? = null
+    @Volatile private var later: Later? = null
+
+    private data class Later(val versionCode: Long, val at: Long)
+
     private var checkJob: Job? = null
     private var installJob: Job? = null
 
-    /** When the app's screen first opens: once per process. */
-    fun startupCheck() {
-        if (startedUp) return
-        startedUp = true
+    /**
+     * Each time the app comes to the front. Android can keep the process for days, so once per process is
+     * too seldom: asks again when the last answer is an hour old, or when there was none.
+     */
+    fun opened() {
+        if (!isPast(answeredAt, CHECK_EVERY_MS)) return
         check(auto = true)
     }
+
+    /** True when [at] is [ms] ago or more, was never, or is in the future (the clock was changed). */
+    private fun isPast(at: Long?, ms: Long): Boolean = at == null || now() - at !in 0 until ms
 
     /** Settings › Check for updates. */
     fun checkNow() = check(auto = false)
@@ -85,6 +98,7 @@ class UpdateController(
         if (checkJob?.isActive == true) return
         checkJob = scope.launch {
             after?.join()
+            if (auto && busy()) return@launch
             _checking.value = true
             if (!auto) _status.value = "Checking…"
             try {
@@ -93,6 +107,7 @@ class UpdateController(
                     UpdateSource.GitHub -> gitHub.latest(since = u.currentVersionCode)
                     UpdateSource.Server -> api.call { latestRelease(since = u.currentVersionCode) }
                 }
+                if (r !is ApiResult.Offline) answeredAt = now()
                 when (r) {
                     is ApiResult.Ok -> {
                         val rel = r.value
@@ -101,13 +116,14 @@ class UpdateController(
                         } else if (rel.versionCode > u.currentVersionCode) {
                             _available.value = rel
                             _status.value = "Version ${rel.versionName} is available (you have ${u.currentVersionName})"
-                            if (_prompt.value == null) _prompt.value = rel
+                            val putOff = later?.let { it.versionCode == rel.versionCode && !isPast(it.at, LATER_MS) } ?: false
+                            if (_prompt.value == null && !(auto && putOff)) _prompt.value = rel
                         } else {
                             _available.value = null
                             _status.value = "Up to date (${u.currentVersionName})"
                         }
                     }
-                    // Without a connection a startup check fails quietly; Settings says why.
+                    // Without a connection the check on opening fails quietly; Settings says why.
                     is ApiResult.Offline -> _status.value = "Could not reach ${from.where} to check for updates"
                     is ApiResult.HttpError ->
                         _status.value = if (r.code == 404) "No release on ${from.where} yet" else "Could not check for updates: ${r.message}"
@@ -129,9 +145,11 @@ class UpdateController(
         _available.value?.let { _prompt.value = it }
     }
 
-    /** Dialog › Later: offered again the next time the app starts. */
+    /** Dialog › Later: offered again when the app is opened a day later, or has been started anew. */
     fun dismiss() {
-        if (installJob?.isActive != true) _prompt.value = null
+        if (installJob?.isActive == true) return
+        _prompt.value?.let { later = Later(it.versionCode, now()) }
+        _prompt.value = null
     }
 
     /** Dialog › Update: download, check and hand to Android's installer. */
@@ -163,5 +181,10 @@ class UpdateController(
                 _status.value = "The update failed: ${e.message ?: e.javaClass.simpleName}"
             }
         }
+    }
+
+    companion object {
+        const val CHECK_EVERY_MS = 60 * 60 * 1000L
+        const val LATER_MS = 24 * 60 * 60 * 1000L
     }
 }
