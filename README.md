@@ -9,6 +9,14 @@ with a server of your own: there is no account and no cloud.
 - Fill in rowing from a Concept2 monitor over Bluetooth, and share workouts with Health Connect.
 - A home-screen widget with what is up next.
 
+<p>
+  <img src="screenshots/home.png" width="19%" alt="The workouts, with the one that is up next">
+  <img src="screenshots/workout.png" width="19%" alt="A workout with sets, the plates to put on and the rest timer">
+  <img src="screenshots/progress.png" width="19%" alt="The history of an exercise: a chart, records and earlier sets">
+  <img src="screenshots/muscles.png" width="19%" alt="The muscles an exercise works, and similar exercises">
+  <img src="screenshots/history.png" width="19%" alt="The history, with a trophy where a record was set">
+</p>
+
 ## Install
 
 You need Android 8 or later, and a [Workout Tracker server](https://github.com/Johboh/workout-tracker-backend)
@@ -17,7 +25,9 @@ on a computer of your own. The exercises and their instructions come from it.
 1. Download the APK of the [latest release](https://github.com/Johboh/workout-tracker/releases/latest) on the
    phone and open it. Android asks once if your browser may install apps.
 2. In the app, open Settings, Server and sync, and enter the address of your server, such as
-   `http://192.168.1.10:8080`.
+   `https://workouts.example.com`. It has to be `https://`:
+   [how to get such an address](https://github.com/Johboh/workout-tracker-backend#an-address-for-the-app).
+   If the server is on your home network, Android 17 asks if the app may reach devices there. Allow it.
 
 The app looks for a newer version when it starts, and can install it itself (Android 9 or later). It checks
 that the download is complete, newer, and signed with the same key as the app you have.
@@ -58,7 +68,7 @@ it is one. It reaches an emulator on another computer through an SSH tunnel to p
 
 ```sh
 tools/android-build/emulator-test.sh              # the app's tests
-WORKOUT_SERVER=http://192.168.1.10:8080 tools/android-build/emulator-test.sh --all    # and the e2e module
+WORKOUT_SERVER=https://workouts.example.com tools/android-build/emulator-test.sh --all    # and the e2e module
 ```
 
 ### Tests against a real server
@@ -67,8 +77,8 @@ These two only read. The other live tests (`LiveWorkoutTest`, `LiveTemplateTest`
 server, so point those at one that holds nothing you need.
 
 ```sh
-./gradlew :domain:test -Plive=true -PserverUrl=http://192.168.1.10:8080
-./gradlew :app:testDebugUnitTest -Plive=true -PserverUrl=http://192.168.1.10:8080 --tests '*LiveSyncTest*'
+./gradlew :domain:test -Plive=true -PserverUrl=https://workouts.example.com
+./gradlew :app:testDebugUnitTest -Plive=true -PserverUrl=https://workouts.example.com --tests '*LiveSyncTest*'
 ```
 
 ## Versions and releases
@@ -110,7 +120,8 @@ Android only updates an app with a build signed with the same key. If you build 
 update an app installed from the releases here, and the other way around.
 
 On GitHub the key is in the secrets of the environment `release`: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
-`KEY_ALIAS` and `KEY_PASSWORD`.
+`KEY_ALIAS` and `KEY_PASSWORD`. Only a step of its own gets them, which signs the finished APK; Gradle never
+sees the key there.
 
 ## Licence
 
