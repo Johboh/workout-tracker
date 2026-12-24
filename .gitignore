@@ -1,0 +1,24 @@
+# Gradle and build output
+.gradle/
+.kotlin/
+build/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Release signing: never commit
+keystore.properties
+*.jks
+*.keystore
+
+# Where tools/publish-release.sh puts a build: WORKOUT_DATA=…
+publish.env
+
+# Private notes
+docs/
+
+# Editor (VS Code Java) build output
+bin/
