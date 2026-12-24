@@ -1,0 +1,3 @@
+{
+ "error": "This is not a workout file that can be read here: it has no column workout or start or exercise. Its first line must name the columns, as in a file exported from here."
+}

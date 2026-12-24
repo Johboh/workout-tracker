@@ -1,0 +1,15 @@
+{
+ "id": 2,
+ "workouts": 2,
+ "sets": 4,
+ "skipped_sets": 0,
+ "created_exercises": [
+  "Sandbag Carry"
+ ],
+ "from": "2026-09-24T16:13:20+02:00",
+ "to": "2026-09-25T16:13:20+02:00",
+ "same": 1,
+ "different": 1,
+ "unreadable": 1,
+ "overlap_left_out": 1
+}

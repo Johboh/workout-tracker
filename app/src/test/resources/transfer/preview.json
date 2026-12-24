@@ -1,0 +1,114 @@
+{
+ "filename": "log.csv",
+ "workouts": 6,
+ "sets": 8,
+ "from": "2026-09-21T16:13:20+02:00",
+ "to": "2026-09-25T16:13:20+02:00",
+ "counts": {
+  "new": 2,
+  "new_sets": 4,
+  "same": 1,
+  "different": 1,
+  "overlap": 1,
+  "unreadable": 1,
+  "unreadable_lines": 1
+ },
+ "new": [
+  {
+   "start": 1790345600000,
+   "start_iso": "2026-09-25T16:13:20+02:00",
+   "name": "Legs",
+   "sets": 2
+  },
+  {
+   "start": 1790259200000,
+   "start_iso": "2026-09-24T16:13:20+02:00",
+   "name": "Legs",
+   "sets": 2
+  }
+ ],
+ "different": [
+  {
+   "start": 1790086400000,
+   "start_iso": "2026-09-22T16:13:20+02:00",
+   "name": "Push",
+   "sets": 1
+  }
+ ],
+ "overlap": [
+  {
+   "start": 1790173400000,
+   "start_iso": "2026-09-23T16:23:20+02:00",
+   "name": "Twin",
+   "sets": 1,
+   "other": {
+    "start": 1790172800000,
+    "start_iso": "2026-09-23T16:13:20+02:00",
+    "name": "Mine"
+   }
+  }
+ ],
+ "unreadable": [
+  {
+   "line": 9,
+   "message": "weight “heavy” is not a number"
+  }
+ ],
+ "notes": [],
+ "matched": [
+  {
+   "name": "squat",
+   "to": "Squat"
+  }
+ ],
+ "unknown": [
+  {
+   "name": "Atlas Stone Lift",
+   "sets": 1,
+   "workouts": 1,
+   "fields": [
+    "weight",
+    "reps"
+   ],
+   "suggestions": [],
+   "can_create": true,
+   "only_in_overlapping": true,
+   "default": {
+    "create": true
+   }
+  },
+  {
+   "name": "Barbell Front Squats",
+   "sets": 1,
+   "workouts": 1,
+   "fields": [
+    "weight",
+    "reps"
+   ],
+   "suggestions": [
+    "Front Squat",
+    "Squat"
+   ],
+   "can_create": true,
+   "only_in_overlapping": false,
+   "default": {
+    "to": "Front Squat"
+   }
+  },
+  {
+   "name": "Sandbag Carry",
+   "sets": 1,
+   "workouts": 1,
+   "fields": [
+    "weight",
+    "reps"
+   ],
+   "suggestions": [],
+   "can_create": true,
+   "only_in_overlapping": false,
+   "default": {
+    "create": true
+   }
+  }
+ ]
+}
