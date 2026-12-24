@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_teal">#006A66</color>
+    <color name="brand_teal_dark">#00504C</color>
+    <color name="splash_background">#F4FBF9</color>
+    <color name="icon_foreground">#FFFFFF</color>
+    <!-- The widget's set circles; the done green is doneGreen in ui/blocks/BlockList.kt. -->
+    <color name="widget_set_ring">#6F7979</color>
+    <color name="widget_set_done">#2E7D32</color>
+    <color name="widget_set_done_fill">#292E7D32</color>
+</resources>

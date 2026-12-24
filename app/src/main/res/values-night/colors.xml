@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_background">#0E1514</color>
+    <!-- The widget's set circles; the done green is doneGreen in ui/blocks/BlockList.kt. -->
+    <color name="widget_set_ring">#899392</color>
+    <color name="widget_set_done">#81C784</color>
+    <color name="widget_set_done_fill">#4781C784</color>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The circle of a set that is done, on the widget: green, as in the workout. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/widget_set_done_fill" />
+    <stroke android:width="2dp" android:color="@color/widget_set_done" />
+</shape>

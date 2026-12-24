@@ -1,0 +1,283 @@
+package dev.johboh.workouttracker.ui.settings
+
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.johboh.workouttracker.alerts.Chime
+import dev.johboh.workouttracker.container
+import dev.johboh.workouttracker.data.sync.SyncResult
+import dev.johboh.workouttracker.data.update.GitHubReleases
+import dev.johboh.workouttracker.ui.common.Values
+import dev.johboh.workouttracker.ui.transfer.TransferPage
+import dev.johboh.workouttracker.ui.update.UpdatesGroup
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/** One page of the settings. */
+@Composable
+fun SettingsPageScreen(page: SettingsPage, vm: SettingsViewModel, onBack: () -> Unit, onOpenSyncStatus: () -> Unit, onImport: (Uri) -> Unit) =
+    SettingsScaffold(page.title, onBack, vm.messages, tag = "${page.tag}_page") {
+        when (page) {
+            SettingsPage.Workout -> WorkoutPage(vm)
+            SettingsPage.Timers -> TimersPage(vm)
+            SettingsPage.Celebrations -> CelebrationsPage(vm)
+            SettingsPage.Health -> HealthConnectPage(vm.health.value)
+            SettingsPage.Server -> ServerPage(vm, onOpenSyncStatus)
+            SettingsPage.Transfer -> TransferPage(vm::say, onImport)
+            SettingsPage.App -> AppPage()
+        }
+    }
+
+@Composable
+private fun WorkoutPage(vm: SettingsViewModel) {
+    val reminder by vm.weightReminder.collectAsStateWithLifecycle()
+    val autoAdvance by vm.autoAdvance.collectAsStateWithLifecycle()
+    val liveBody by vm.liveBody.collectAsStateWithLifecycle()
+    var picking by rememberSaveable { mutableStateOf(false) }
+    SettingsGroup(null) {
+        SettingsLink("Weight increase reminder", weightReminderText(reminder), "weight_reminder", onClick = { picking = true }, opensPage = false)
+        SettingsSwitch(
+            "Next round automatically",
+            "A circuit moves to the next round when every exercise of the round is done.",
+            autoAdvance, vm::setAutoAdvance, "auto_advance",
+        )
+        SettingsSwitch(
+            "Body figure follows ticked sets",
+            (if (liveBody) "The figure shows the muscles of the sets done so far." else "The figure shows what the whole workout works.") +
+                " The numbers always count the sets done so far.",
+            liveBody, vm::setLiveBody, "live_body",
+        )
+    }
+    if (picking) WeightReminderDialog(reminder, onPick = { vm.setWeightReminder(it); picking = false }, onDismiss = { picking = false })
+}
+
+@Composable
+private fun TimersPage(vm: SettingsViewModel) {
+    val tones = LocalContext.current.container.tones
+    val rest by vm.restSeconds.collectAsStateWithLifecycle()
+    val largeRestTimer by vm.largeRestTimer.collectAsStateWithLifecycle()
+    val restSound by vm.restSound.collectAsStateWithLifecycle()
+    val getReady by vm.emomGetReady.collectAsStateWithLifecycle()
+    val emomSound by vm.emomSound.collectAsStateWithLifecycle()
+    val timerSound by vm.timerSound.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val playing = remember { arrayOfNulls<Job>(1) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    fun preview(style: Chime.Style) {
+        playing[0]?.cancel()
+        playing[0] = scope.launch { tones.preview(style) }
+    }
+    SettingsGroup("Rest") {
+        SettingsValue(
+            "Rest timer",
+            (if (rest == 0) "Off." else "${Values.duration(rest)} after each set.") + " An exercise can have its own, from its menu in a workout.",
+            "rest_seconds",
+        ) {
+            TextButton(onClick = { vm.stepRest(-15) }, enabled = rest > 0, modifier = Modifier.testTag("rest_down")) { Text("−15 s") }
+            TextButton(onClick = { vm.stepRest(15) }, enabled = rest < 600, modifier = Modifier.testTag("rest_up")) { Text("+15 s") }
+        }
+        SettingsSwitch("Large rest timer", "The countdown in big digits, readable from across the room.", largeRestTimer, vm::setLargeRestTimer, "large_rest_timer")
+        SettingsSwitch(
+            "Sound when rest is over",
+            "Also the speaker on the rest timer. Off, it only vibrates.",
+            restSound, vm::setRestSound, "rest_sound_setting",
+        )
+    }
+    SettingsGroup("EMOM") {
+        SettingsValue(
+            "Get-ready",
+            if (getReady == 0) "Off: the first minute starts on Start." else "$getReady s before the first minute.",
+            "emom_get_ready",
+        ) {
+            TextButton(onClick = { vm.stepEmomGetReady(-5) }, enabled = getReady > 0, modifier = Modifier.testTag("emom_get_ready_down")) { Text("−5 s") }
+            TextButton(onClick = { vm.stepEmomGetReady(5) }, enabled = getReady < 60, modifier = Modifier.testTag("emom_get_ready_up")) { Text("+5 s") }
+        }
+        SettingsSwitch(
+            "EMOM sounds",
+            "Also the speaker on the EMOM timer. Off, it only vibrates.",
+            emomSound, vm::setEmomSound, "emom_sound_setting",
+        )
+    }
+    SettingsGroup("Sound") {
+        SettingsLink(
+            "Timer sound", "${timerSound.label}: when rest is over, and an EMOM's cues.", "timer_sound",
+            onClick = { picking = true }, opensPage = false,
+        )
+    }
+    if (picking) {
+        TimerSoundDialog(
+            selected = timerSound,
+            onPick = { vm.setTimerSound(it); preview(it) },
+            onPlay = { preview(it) },
+            onDismiss = { playing[0]?.cancel(); picking = false },
+        )
+    }
+}
+
+@Composable
+private fun CelebrationsPage(vm: SettingsViewModel) {
+    val records by vm.celebrateRecords.collectAsStateWithLifecycle()
+    val finish by vm.celebrateFinish.collectAsStateWithLifecycle()
+    SettingsGroup(null) {
+        SettingsSwitch(
+            "Personal records",
+            "A burst of 🎉 when a set you tick is a personal record, a first time included.",
+            records, vm::setCelebrateRecords, "celebrate_records",
+        )
+        SettingsSwitch(
+            "Finishing a workout",
+            "A bigger burst when you finish a workout. Not when editing a logged one.",
+            finish, vm::setCelebrateFinish, "celebrate_finish",
+        )
+    }
+}
+
+@Composable
+private fun ServerPage(vm: SettingsViewModel, onOpenSyncStatus: () -> Unit) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val data by vm.data.collectAsStateWithLifecycle()
+    SettingsGroup("Sync") {
+        (data.sync.lastResult as? SyncResult.Failed)?.let { SettingsNote("The last sync failed: ${it.message}", error = true) }
+        if (data.sync.lastResult == SyncResult.Offline) {
+            SettingsNote("The server was not reached on the last try. Your changes wait here until it can be.")
+        }
+        SettingsLink(
+            "Sync status",
+            SettingsSummary.sync(data.sync.copy(lastResult = null), 0) + " · " + (SettingsSummary.waiting(data.waiting) ?: "nothing waiting"),
+            "open_sync_status",
+            onOpenSyncStatus,
+        )
+        OutlinedButton(
+            onClick = vm::syncNow,
+            enabled = !data.sync.running,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).testTag("sync_now"),
+        ) { Text(if (data.sync.running) "Syncing…" else "Sync now") }
+    }
+    SettingsGroup("On this phone") {
+        SettingsNote("${data.exercises} exercises in the library", Modifier.testTag("exercise_count"))
+        SettingsNote("${data.workouts} workouts in the history", Modifier.testTag("workout_count"))
+    }
+    SettingsGroup("Server") {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            OutlinedTextField(
+                value = state.urlInput,
+                onValueChange = vm::onUrlChange,
+                label = { Text("Server address") },
+                singleLine = true,
+                isError = state.error != null,
+                supportingText = { Text(state.error ?: "Your own Workout Tracker server, such as http://192.168.1.10:8080") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth().testTag("server_url"),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = vm::save,
+                    enabled = state.urlInput.trim() != state.savedUrl,
+                    modifier = Modifier.testTag("save_server_url"),
+                ) { Text("Save") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppPage() {
+    val container = LocalContext.current.container
+    val scope = rememberCoroutineScope()
+    val source by container.settings.updateSource.collectAsStateWithLifecycle(null)
+    UpdatesGroup(container.updates, source) { picked ->
+        scope.launch {
+            container.settings.setUpdateSource(picked)
+            container.updates.sourceChanged()
+        }
+    }
+    SettingsGroup("Licences") {
+        SettingsNote(
+            "Workout Tracker is free software under the GNU Affero General Public License 3.0, without any warranty. " +
+                "The source code, the licence and the list of parts made by others (most under the Apache License 2.0) are at ${GitHubReleases.PROJECT}",
+            Modifier.testTag("licence_app"),
+        )
+        SettingsNote(
+            "Body figures: react-muscle-highlighter, MIT License, Copyright (c) 2024 My Muscle Contributors. Drawn by the server.",
+            Modifier.testTag("licence_body_figures"),
+        )
+    }
+}
+
+/** The timer sound picker: every style, softest first, each with ▶; picking one plays it too. */
+@Composable
+private fun TimerSoundDialog(
+    selected: Chime.Style,
+    onPick: (Chime.Style) -> Unit,
+    onPlay: (Chime.Style) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("timer_sound_dialog"),
+        title = { Text("Timer sound") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "When rest is over, and an EMOM's cues. Softest first; it plays at the alarm volume.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                Chime.Style.entries.forEach { style ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .selectable(selected = style == selected, role = Role.RadioButton) { onPick(style) }
+                            .testTag("timer_sound_${style.id}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = style == selected, onClick = null)
+                        Column(Modifier.weight(1f).padding(start = 12.dp, top = 6.dp, bottom = 6.dp)) {
+                            Text(style.label)
+                            Text(style.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { onPlay(style) }, modifier = Modifier.testTag("timer_sound_play_${style.id}")) {
+                            Icon(Icons.Filled.PlayArrow, "Play ${style.label}")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("timer_sound_done")) { Text("Done") } },
+    )
+}
