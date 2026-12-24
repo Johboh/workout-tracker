@@ -3,7 +3,7 @@
 Every line under a version is shown in the app's update dialog, so keep them short and about the app.
 Changes that are not released yet go under `## Unreleased`, at the top.
 
-## Unreleased
+## 0.3.2
 
 - Looks for a newer version whenever you open the app, but not during a workout
 - Settings, About and updates: a switch to turn that off
