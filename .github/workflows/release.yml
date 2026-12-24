@@ -1,0 +1,63 @@
+# A tag such as v0.3.1 builds the signed app and makes the release that the app updates itself from.
+# The signing key is in the secrets of the "release" environment, which only such tags can use.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'Johboh/workout-tracker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: release
+    env:
+      # The certificate every version is signed with. Another one could not update the installed app.
+      CERTIFICATE: afa9217991dfc19327d1b3f654acc45a92babe65886c970519d7c58b190eff0d
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: The changelog is ready
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          tools/release-files.py --notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - run: ./gradlew :domain:test :app:testDebugUnitTest
+
+      - name: Build and sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/release.properties"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/release.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > "$RUNNER_TEMP/release.properties"
+          ./gradlew --no-configuration-cache "-Pkeystore=$RUNNER_TEMP/release.properties" :app:assembleRelease
+
+      - name: Collect the files
+        run: |
+          tools/release-files.py dist --url-base "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          test -f "dist/workout-tracker-$VERSION.apk"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs "dist/workout-tracker-$VERSION.apk" | tee certs.txt
+          grep -q "certificate SHA-256 digest: $CERTIFICATE" certs.txt
+          (cd dist && sha256sum ./*.apk > SHA256SUMS)
+
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
