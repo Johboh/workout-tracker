@@ -23,8 +23,8 @@ class UpdateController(
     private val updater: Installer?,
     private val baseUrl: suspend () -> String,
     private val scope: CoroutineScope,
-    /** A workout is going: not the moment to offer an update. */
-    private val busy: suspend () -> Boolean = { false },
+    /** May the app look by itself when it is opened? Not when turned off, or while a workout is going. */
+    private val mayLook: suspend () -> Boolean = { true },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     val supported: Boolean get() = updater != null
@@ -98,7 +98,7 @@ class UpdateController(
         if (checkJob?.isActive == true) return
         checkJob = scope.launch {
             after?.join()
-            if (auto && busy()) return@launch
+            if (auto && !mayLook()) return@launch
             _checking.value = true
             if (!auto) _status.value = "Checking…"
             try {

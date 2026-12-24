@@ -48,6 +48,15 @@ class SettingsStoreTest {
         assertEquals(UpdateSource.Server to UpdateSource.GitHub, source("u3.preferences_pb", { setServerUrl(url) }) { setUpdateSource(UpdateSource.GitHub) })
     }
 
+    @Test fun `the app looks for updates by itself until that is turned off`() = runTest {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = open(File(tmp.root, "update_check.preferences_pb"), scope)
+        assertTrue(store.updateCheck.first())
+        store.setUpdateCheck(false)
+        assertEquals(false, store.updateCheck.first())
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin()
+    }
+
     @Test fun `the weight reminder comes after 4 times until changed, and can be off`() = runTest {
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         val store = open(File(tmp.root, "reminder.preferences_pb"), scope)

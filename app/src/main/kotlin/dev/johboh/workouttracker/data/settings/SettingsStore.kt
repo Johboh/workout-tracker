@@ -39,6 +39,11 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun setUpdateSource(source: UpdateSource) = store.edit { it[UPDATE_SOURCE] = source.id }
 
+    /** Look for a newer version when the app is opened. Off: only with the button in Settings. */
+    val updateCheck: Flow<Boolean> = store.data.map { it[UPDATE_CHECK] ?: true }.distinctUntilChanged()
+
+    suspend fun setUpdateCheck(on: Boolean) = store.edit { it[UPDATE_CHECK] = on }
+
     /** The body weight in kg that fills the `bodyweight` column, and the day it was set. */
     data class Bodyweight(val kg: Double, val date: LocalDate?)
 
@@ -291,6 +296,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val HEALTH_ACTIVITIES = androidx.datastore.preferences.core.booleanPreferencesKey("health_activities")
 
         private val UPDATE_SOURCE = stringPreferencesKey("update_source")
+        private val UPDATE_CHECK = androidx.datastore.preferences.core.booleanPreferencesKey("update_check")
         private val SERVER_URL = stringPreferencesKey("server_url")
         private val BODYWEIGHT = doublePreferencesKey("bodyweight")
         private val BODYWEIGHT_DATE = stringPreferencesKey("bodyweight_date")

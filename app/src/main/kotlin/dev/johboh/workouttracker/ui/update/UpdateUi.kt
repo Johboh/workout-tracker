@@ -27,6 +27,7 @@ import dev.johboh.workouttracker.data.update.UpdateController
 import dev.johboh.workouttracker.data.update.UpdateSource
 import dev.johboh.workouttracker.ui.settings.SettingsGroup
 import dev.johboh.workouttracker.ui.settings.SettingsNote
+import dev.johboh.workouttracker.ui.settings.SettingsSwitch
 
 /** "Workout Tracker x is available": Update or Later. Shown over any screen. */
 @Composable
@@ -87,7 +88,13 @@ private const val WHATS_NEW_SHOWN = 8
 
 /** Settings → About and updates: the version, where updates come from, Check for updates, and Update when there is one. */
 @Composable
-fun UpdatesGroup(u: UpdateController, source: UpdateSource?, onSource: (UpdateSource) -> Unit) = SettingsGroup("Updates") {
+fun UpdatesGroup(
+    u: UpdateController,
+    source: UpdateSource?,
+    onSource: (UpdateSource) -> Unit,
+    checkOnOpen: Boolean,
+    onCheckOnOpen: (Boolean) -> Unit,
+) = SettingsGroup("Updates") {
     val available by u.available.collectAsStateWithLifecycle()
     val status by u.status.collectAsStateWithLifecycle()
     val progress by u.progress.collectAsStateWithLifecycle()
@@ -127,5 +134,10 @@ fun UpdatesGroup(u: UpdateController, source: UpdateSource?, onSource: (UpdateSo
             Button(onClick = { u.showPrompt() }, enabled = progress == null) { Text("Update") }
         }
     }
-    SettingsNote("The app looks for a newer version when you open it. Updating keeps your data.")
+    SettingsSwitch(
+        "Check when the app opens",
+        "At most once an hour, and not during a workout. Off: only with the button above.",
+        checkOnOpen, onCheckOnOpen, "update_check_on_open",
+    )
+    SettingsNote("Updating keeps your data.")
 }

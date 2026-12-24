@@ -221,12 +221,19 @@ private fun AppPage() {
     val container = LocalContext.current.container
     val scope = rememberCoroutineScope()
     val source by container.settings.updateSource.collectAsStateWithLifecycle(null)
-    UpdatesGroup(container.updates, source) { picked ->
-        scope.launch {
-            container.settings.setUpdateSource(picked)
-            container.updates.sourceChanged()
-        }
-    }
+    val checkOnOpen by container.settings.updateCheck.collectAsStateWithLifecycle(true)
+    UpdatesGroup(
+        container.updates,
+        source,
+        onSource = { picked ->
+            scope.launch {
+                container.settings.setUpdateSource(picked)
+                container.updates.sourceChanged()
+            }
+        },
+        checkOnOpen,
+        onCheckOnOpen = { on -> scope.launch { container.settings.setUpdateCheck(on) } },
+    )
     SettingsGroup("Licences") {
         SettingsNote(
             "Workout Tracker is free software under the GNU Affero General Public License 3.0, without any warranty. " +

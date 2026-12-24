@@ -48,11 +48,11 @@ class UpdateControllerTest {
             "sha256": "ab", "url": "/app/workout-tracker-0.2.$code.apk", "published_at": "2026-12-14T15:00:00+01:00"}"""
 
     @Volatile private var source = UpdateSource.Server
-    @Volatile private var busy = false
+    @Volatile private var mayLook = true
     @Volatile private var now = 1_800_000_000_000L
 
     private fun controller(installer: Installer?) =
-        UpdateController(ApiClient({ url }), GitHubReleases("$url/github/latest.json"), { source }, installer, { url }, scope, { busy }, { now })
+        UpdateController(ApiClient({ url }), GitHubReleases("$url/github/latest.json"), { source }, installer, { url }, scope, { mayLook }, { now })
 
     private fun respond(code: Int, body: String) = server.enqueue(MockResponse.Builder().code(code).body(body).build())
 
@@ -109,12 +109,16 @@ class UpdateControllerTest {
         assertEquals(60L, u.prompt.value?.versionCode)
     }
 
-    @Test fun `nothing is asked during a workout, but at the first opening after it`() {
+    @Test fun `nothing is asked while it may not look (turned off, or a workout), except with the button`() {
         val u = controller(FakeInstaller(50))
-        busy = true
+        mayLook = false
         u.checked { opened() }
         assertEquals(0, server.requestCount)
-        busy = false
+        respond(200, release(50))
+        u.checked { checkNow() }
+        assertEquals("Up to date (0.2.50)", u.status.value)
+        now += UpdateController.CHECK_EVERY_MS
+        mayLook = true
         respond(200, release(60))
         u.checked { opened() }
         assertEquals(60L, u.prompt.value?.versionCode)

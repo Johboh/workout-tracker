@@ -5,7 +5,8 @@ Changes that are not released yet go under `## Unreleased`, at the top.
 
 ## Unreleased
 
-- Looks for a newer version whenever you open the app, not only after it has been closed, and not during a workout
+- Looks for a newer version whenever you open the app, but not during a workout
+- Settings, About and updates: a switch to turn that off
 
 ## 0.3.1
 
