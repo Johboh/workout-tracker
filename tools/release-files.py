@@ -6,7 +6,7 @@
                                                      the APK's whole address, <url>/<file>
   tools/release-files.py --notes <version>           prints the changelog of a version
 
-Run it after `gradlew :app:assembleRelease`. What is new comes from CHANGELOG.md: one note per line item,
+With --apk <file> the APK is that file: the one that was built, signed afterwards. Run it after `gradlew :app:assembleRelease`. What is new comes from CHANGELOG.md: one note per line item,
 under the version it came with; "Unreleased" counts as the version that was built.
 """
 import argparse
@@ -49,6 +49,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", nargs="?", type=pathlib.Path)
     p.add_argument("--url-base")
+    p.add_argument("--apk", type=pathlib.Path)
     p.add_argument("--notes", metavar="VERSION")
     a = p.parse_args()
     changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -68,9 +69,9 @@ def main():
     built = meta["elements"][0]
     if meta["applicationId"] != PACKAGE:
         sys.exit(f"Not the release app: {meta['applicationId']}")
-    if "unsigned" in built["outputFile"]:
+    if not a.apk and "unsigned" in built["outputFile"]:
         sys.exit("The APK is not signed: there is no signing key (see README.md, Signing)")
-    apk = BUILT / built["outputFile"]
+    apk = a.apk or BUILT / built["outputFile"]
     data = apk.read_bytes()
     code, name = built["versionCode"], built["versionName"]
     file = f"workout-tracker-{name}.apk"
