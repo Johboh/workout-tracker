@@ -1,0 +1,167 @@
+package dev.johboh.workouttracker.data.update
+
+import dev.johboh.workouttracker.data.net.ApiClient
+import dev.johboh.workouttracker.data.net.ApiResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * In-app updates, from GitHub or the user's server ([UpdateSource]): checked once when the app starts
+ * and from Settings. A newer release than this app offers itself in a dialog; Update downloads, checks and
+ * installs it ([AppUpdater]). Release builds only: [updater] is null for debug builds (another
+ * package) and on Android 8, and then nothing happens.
+ */
+class UpdateController(
+    private val api: ApiClient,
+    private val gitHub: GitHubReleases,
+    private val source: suspend () -> UpdateSource,
+    private val updater: Installer?,
+    private val baseUrl: suspend () -> String,
+    private val scope: CoroutineScope,
+) {
+    val supported: Boolean get() = updater != null
+
+    /** This app's version, for Settings. */
+    val current: String get() = updater?.currentVersionName.orEmpty()
+
+    /** The newest release, when it is newer than this app. */
+    private val _available = MutableStateFlow<ReleaseDto?>(null)
+    val available: StateFlow<ReleaseDto?> = _available.asStateFlow()
+
+    /** The update dialog: opened by the startup check, or by Update in Settings. */
+    private val _prompt = MutableStateFlow<ReleaseDto?>(null)
+    val prompt: StateFlow<ReleaseDto?> = _prompt.asStateFlow()
+
+    /** One line for Settings and the dialog: "Up to date", an error, … */
+    private val _status = MutableStateFlow<String?>(null)
+    val status: StateFlow<String?> = _status.asStateFlow()
+
+    /** Download progress 0..1 while downloading, else null. */
+    private val _progress = MutableStateFlow<Float?>(null)
+    val progress: StateFlow<Float?> = _progress.asStateFlow()
+
+    private val _checking = MutableStateFlow(false)
+    val checking: StateFlow<Boolean> = _checking.asStateFlow()
+
+    private var startedUp = false
+    private var checkJob: Job? = null
+    private var installJob: Job? = null
+
+    /** When the app's screen first opens: once per process. */
+    fun startupCheck() {
+        if (startedUp) return
+        startedUp = true
+        check(auto = true)
+    }
+
+    /** Settings › Check for updates. */
+    fun checkNow() = check(auto = false)
+
+    /** Another source was picked: what the last one offered no longer counts, and the new one is asked. */
+    fun sourceChanged() {
+        if (installJob?.isActive == true) return
+        val before = checkJob
+        checkJob = null
+        before?.cancel()
+        _available.value = null
+        _prompt.value = null
+        _status.value = null
+        check(auto = false, after = before)
+    }
+
+    /** For tests: waits for the check in progress, if any. */
+    internal suspend fun awaitCheck() {
+        checkJob?.join()
+    }
+
+    /** [after]: a cancelled check, which must be over before this one shows anything. */
+    private fun check(auto: Boolean, after: Job? = null) {
+        val u = updater ?: return
+        if (checkJob?.isActive == true) return
+        checkJob = scope.launch {
+            after?.join()
+            _checking.value = true
+            if (!auto) _status.value = "Checking…"
+            try {
+                val from = source()
+                val r = when (from) {
+                    UpdateSource.GitHub -> gitHub.latest(since = u.currentVersionCode)
+                    UpdateSource.Server -> api.call { latestRelease(since = u.currentVersionCode) }
+                }
+                when (r) {
+                    is ApiResult.Ok -> {
+                        val rel = r.value
+                        if (rel.packageName != null && rel.packageName != u.packageName) {
+                            _status.value = "The release is for another app (${rel.packageName})"
+                        } else if (rel.versionCode > u.currentVersionCode) {
+                            _available.value = rel
+                            _status.value = "Version ${rel.versionName} is available (you have ${u.currentVersionName})"
+                            if (_prompt.value == null) _prompt.value = rel
+                        } else {
+                            _available.value = null
+                            _status.value = "Up to date (${u.currentVersionName})"
+                        }
+                    }
+                    // Without a connection a startup check fails quietly; Settings says why.
+                    is ApiResult.Offline -> _status.value = "Could not reach ${from.where} to check for updates"
+                    is ApiResult.HttpError ->
+                        _status.value = if (r.code == 404) "No release on ${from.where} yet" else "Could not check for updates: ${r.message}"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _status.value = "Could not check for updates: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                _checking.value = false
+            }
+        }
+    }
+
+    private val UpdateSource.where: String get() = if (this == UpdateSource.GitHub) "GitHub" else "the server"
+
+    /** Settings › Update: opens the dialog. */
+    fun showPrompt() {
+        _available.value?.let { _prompt.value = it }
+    }
+
+    /** Dialog › Later: offered again the next time the app starts. */
+    fun dismiss() {
+        if (installJob?.isActive != true) _prompt.value = null
+    }
+
+    /** Dialog › Update: download, check and hand to Android's installer. */
+    fun install() {
+        val u = updater ?: return
+        val rel = _available.value ?: return
+        if (installJob?.isActive == true) return
+        installJob = scope.launch {
+            _status.value = "Downloading ${rel.versionName}…"
+            _progress.value = 0f
+            try {
+                u.install(baseUrl(), rel, onProgress = { _progress.value = it }) { e ->
+                    _progress.value = null
+                    _status.value = when (e) {
+                        InstallEvent.Confirming -> "Confirm the update in Android's dialog"
+                        InstallEvent.NeedsPermission -> "Allow \"Install unknown apps\" for Workout Tracker, then tap Update again"
+                        InstallEvent.Cancelled -> "The update was cancelled"
+                        is InstallEvent.Failed -> "The update failed: ${e.message}"
+                    }
+                }
+                if (_progress.value != null) {
+                    _progress.value = null
+                    _status.value = "Installing ${rel.versionName}… the app closes when it is done; open it again"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _progress.value = null
+                _status.value = "The update failed: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+    }
+}
