@@ -3,7 +3,7 @@
 Every line under a version is shown in the app's update dialog, so keep them short and about the app.
 Changes that are not released yet go under `## Unreleased`, at the top.
 
-## Unreleased
+## 0.4.0
 
 - Settings, About and updates: you can choose to get betas, which have new changes before they are released
 
