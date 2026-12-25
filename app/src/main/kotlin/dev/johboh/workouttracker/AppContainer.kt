@@ -39,7 +39,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-private val Context.settingsDataStore by preferencesDataStore(
+internal val Context.settingsDataStore by preferencesDataStore(
     name = "settings",
     produceMigrations = { SettingsStore.migrations() },
 )

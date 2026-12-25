@@ -33,6 +33,9 @@ The app looks for a newer version when you open it, and can install it itself (A
 turns the check off. The app makes sure that the download is complete, newer, and signed with the same key as
 the app you have.
 
+The settings are part of Android's own backup, and move along to a new phone. The workouts and templates then come
+from your server.
+
 > [!NOTE]
 > The phone has to be able to reach the server, wherever it runs. The server has no login: whoever can reach
 > it can read and change everything. Read [its README](https://github.com/Johboh/workout-tracker-backend#readme) first.

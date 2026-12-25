@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the settings. The workouts and templates are on the server, and an old copy of what was still to be sent
+     would undo newer changes there. Android 11 and older; newer versions use data_extraction_rules.xml. -->
+<full-backup-content>
+    <include domain="file" path="datastore/settings.preferences_pb" />
+</full-backup-content>

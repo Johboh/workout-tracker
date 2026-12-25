@@ -249,6 +249,15 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         }
     }
 
+    /**
+     * After the settings came back from a backup. The workouts didn't, until the first sync: with the list of what
+     * was written, their sessions in Health Connect would look like deleted workouts and be removed. Without it
+     * they are written again, over the same sessions.
+     */
+    suspend fun restored() {
+        store.edit { it -= HEALTH_WRITTEN }
+    }
+
     companion object {
         /**
          * Runs once, before anything reads the settings. Until 0.3.0 updates always came from the

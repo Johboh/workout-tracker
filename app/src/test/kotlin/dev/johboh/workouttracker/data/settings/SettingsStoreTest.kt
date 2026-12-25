@@ -57,6 +57,17 @@ class SettingsStoreTest {
         scope.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin()
     }
 
+    @Test fun `after a restore the settings are kept, but not what was written to Health Connect`() = runTest {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = open(File(tmp.root, "restored.preferences_pb"), scope)
+        store.setHealthConnect(true)
+        store.healthLedger.setWritten(mapOf("a" to "1"))
+        store.restored()
+        assertTrue(store.healthLedger.written().isEmpty())
+        assertTrue(store.healthConnect.first())
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin()
+    }
+
     @Test fun `the weight reminder comes after 4 times until changed, and can be off`() = runTest {
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         val store = open(File(tmp.root, "reminder.preferences_pb"), scope)
