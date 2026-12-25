@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -234,10 +235,14 @@ private fun AppPage() {
         checkOnOpen,
         onCheckOnOpen = { on -> scope.launch { container.settings.setUpdateCheck(on) } },
     )
+    SettingsGroup("On GitHub") {
+        WebLink("Workout Tracker app", GitHubReleases.PROJECT, "github_app")
+        WebLink("Workout Tracker server", GitHubReleases.SERVER_PROJECT, "github_server")
+    }
     SettingsGroup("Licences") {
         SettingsNote(
             "Workout Tracker is free software under the GNU Affero General Public License 3.0, without any warranty. " +
-                "The source code, the licence and the list of parts made by others (most under the Apache License 2.0) are at ${GitHubReleases.PROJECT}",
+                "The source code, the licence and the list of parts made by others (most under the Apache License 2.0) are on GitHub.",
             Modifier.testTag("licence_app"),
         )
         SettingsNote(
@@ -245,6 +250,18 @@ private fun AppPage() {
             Modifier.testTag("licence_body_figures"),
         )
     }
+}
+
+@Composable
+private fun WebLink(title: String, url: String, tag: String) {
+    val uriHandler = LocalUriHandler.current
+    SettingsLink(title, url.removePrefix("https://"), tag, onClick = {
+        try {
+            uriHandler.openUri(url)
+        } catch (_: IllegalArgumentException) {
+            // No browser: the address is there to read.
+        }
+    })
 }
 
 /** The timer sound picker: every style, softest first, each with ▶; picking one plays it too. */

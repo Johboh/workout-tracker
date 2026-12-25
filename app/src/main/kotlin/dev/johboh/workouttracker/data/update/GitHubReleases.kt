@@ -34,6 +34,9 @@ class GitHubReleases(
 
     companion object {
         const val PROJECT = "https://github.com/Johboh/workout-tracker"
+
+        /** The server. */
+        const val SERVER_PROJECT = "https://github.com/Johboh/workout-tracker-backend"
         private const val LATEST = "$PROJECT/releases/latest/download/latest.json"
     }
 }

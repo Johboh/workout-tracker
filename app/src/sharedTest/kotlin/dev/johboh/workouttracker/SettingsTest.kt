@@ -150,6 +150,8 @@ class SettingsTest {
 
         open("app")
         rule.onNodeWithTag("app_version").assertIsDisplayed()
+        rule.onNodeWithText("github.com/Johboh/workout-tracker").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("github.com/Johboh/workout-tracker-backend").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Licences").performScrollTo().assertIsDisplayed()
         shot(rule, rule.activity, "settings_app")
     }

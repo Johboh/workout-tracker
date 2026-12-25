@@ -3,6 +3,10 @@
 Every line under a version is shown in the app's update dialog, so keep them short and about the app.
 Changes that are not released yet go under `## Unreleased`, at the top.
 
+## 0.3.4
+
+- Settings, About and updates: links to the app and the server on GitHub
+
 ## 0.3.3
 
 - Your settings are in Android's backup, and move along to a new phone; the workouts come from your server
