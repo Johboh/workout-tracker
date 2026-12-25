@@ -22,8 +22,7 @@ class UpdateControllerTest {
     private lateinit var url: String
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private class FakeInstaller(override val currentVersionCode: Long) : Installer {
-        override val currentVersionName = "0.2.$currentVersionCode"
+    private class FakeInstaller(override val currentVersionCode: Long, override val currentVersionName: String = "0.2.$currentVersionCode") : Installer {
         override val packageName = "dev.johboh.workouttracker"
         val installed = mutableListOf<ReleaseDto>()
 
@@ -52,7 +51,7 @@ class UpdateControllerTest {
     @Volatile private var now = 1_800_000_000_000L
 
     private fun controller(installer: Installer?) =
-        UpdateController(ApiClient({ url }), GitHubReleases("$url/github/latest.json"), { source }, installer, { url }, scope, { mayLook }, { now })
+        UpdateController(ApiClient({ url }), GitHubReleases("$url/github/latest.json", "$url/github/beta.json"), { source }, installer, { url }, scope, { mayLook }, { now })
 
     private fun respond(code: Int, body: String) = server.enqueue(MockResponse.Builder().code(code).body(body).build())
 
@@ -199,6 +198,51 @@ class UpdateControllerTest {
         server.close()
         u.checked { checkNow() }
         assertEquals("Could not reach GitHub to check for updates", u.status.value)
+    }
+
+    @Test fun `with betas, the newest of the releases and the betas is offered`() {
+        source = UpdateSource.GitHubBeta
+        val u = controller(FakeInstaller(50))
+        respond(200, release(60))
+        respond(200, release(63))
+        u.checked { checkNow() }
+        assertEquals(63L, u.available.value?.versionCode)
+        assertEquals("/github/latest.json", server.takeRequest().target)
+        assertEquals("/github/beta.json", server.takeRequest().target)
+        respond(200, release(70))
+        respond(200, release(63))
+        u.checked { checkNow() }
+        assertEquals(70L, u.available.value?.versionCode)
+    }
+
+    @Test fun `with betas, one of the two is enough when it is newer`() {
+        source = UpdateSource.GitHubBeta
+        val u = controller(FakeInstaller(50))
+        respond(404, "Not Found")
+        respond(200, release(63))
+        u.checked { checkNow() }
+        assertEquals(63L, u.available.value?.versionCode)
+        respond(200, release(60))
+        respond(200, "<html>")
+        u.checked { checkNow() }
+        assertEquals(60L, u.available.value?.versionCode)
+        respond(200, release(50))
+        respond(503, "")
+        u.checked { checkNow() }
+        assertEquals("Could not check for updates: HTTP 503 from GitHub", u.status.value)
+        respond(200, release(50))
+        respond(404, "Not Found")
+        u.checked { checkNow() }
+        assertEquals("Up to date (0.2.50)", u.status.value)
+    }
+
+    @Test fun `on a beta, stable says that it stays until the next release`() {
+        source = UpdateSource.GitHub
+        val u = controller(FakeInstaller(50, "0.2.0-dev.50"))
+        respond(200, release(40))
+        u.checked { checkNow() }
+        assertNull(u.available.value)
+        assertEquals("You keep 0.2.0-dev.50, which is a beta, until a newer stable version is released", u.status.value)
     }
 
     @Test fun `picking another source drops the last one's offer and asks the new one`() {

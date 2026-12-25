@@ -105,6 +105,7 @@ class UpdateController(
                 val from = source()
                 val r = when (from) {
                     UpdateSource.GitHub -> gitHub.latest(since = u.currentVersionCode)
+                    UpdateSource.GitHubBeta -> gitHub.latest(since = u.currentVersionCode, beta = true)
                     UpdateSource.Server -> api.call { latestRelease(since = u.currentVersionCode) }
                 }
                 if (r !is ApiResult.Offline) answeredAt = now()
@@ -120,7 +121,12 @@ class UpdateController(
                             if (_prompt.value == null && !(auto && putOff)) _prompt.value = rel
                         } else {
                             _available.value = null
-                            _status.value = "Up to date (${u.currentVersionName})"
+                            _status.value = if (from == UpdateSource.GitHub && isBeta(u.currentVersionName)) {
+                                // Android refuses an older version.
+                                "You keep ${u.currentVersionName}, which is a beta, until a newer stable version is released"
+                            } else {
+                                "Up to date (${u.currentVersionName})"
+                            }
                         }
                     }
                     // Without a connection the check on opening fails quietly; Settings says why.
@@ -138,7 +144,7 @@ class UpdateController(
         }
     }
 
-    private val UpdateSource.where: String get() = if (this == UpdateSource.GitHub) "GitHub" else "the server"
+    private val UpdateSource.where: String get() = if (this == UpdateSource.Server) "the server" else "GitHub"
 
     /** Settings › Update: opens the dialog. */
     fun showPrompt() {

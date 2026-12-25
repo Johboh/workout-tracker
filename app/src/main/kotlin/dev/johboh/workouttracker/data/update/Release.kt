@@ -21,9 +21,14 @@ data class ReleaseDto(
     /** What changed since the installed version (the server is asked with ?since=), newest first. */
     val changes: List<ReleaseNote> = emptyList(),
 ) {
+    val isBeta: Boolean get() = isBeta(versionName)
+
     /** Where to download the APK, for a release found at [baseUrl]. */
     fun downloadUrl(baseUrl: String): String = if (url.startsWith("https://")) url else baseUrl.trimEnd('/') + url
 }
+
+/** A build between two releases, such as 0.3.1-dev.7. */
+fun isBeta(versionName: String): Boolean = '-' in versionName
 
 /** One change, in a short line, and the version that brought it. */
 @Serializable

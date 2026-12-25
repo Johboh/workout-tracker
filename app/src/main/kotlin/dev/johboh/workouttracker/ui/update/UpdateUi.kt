@@ -44,6 +44,7 @@ fun UpdateDialog(u: UpdateController) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Workout Tracker ${r.versionName} is available. You have ${u.current}.")
+                if (r.isBeta) Text("This is a beta, with changes that are not released yet. You can't go back to an older version.")
                 if (r.changes.isNotEmpty()) WhatsNew(r.changes)
                 Text(
                     "The app closes to update; a workout in progress is kept.",
