@@ -33,6 +33,10 @@ The app looks for a newer version when you open it, and can install it itself (A
 turns the check off. The app makes sure that the download is complete, newer, and signed with the same key as
 the app you have.
 
+To try new changes before they are released, choose Settings, About and updates, "GitHub, beta". You then get the
+betas and the releases, whichever is newest. Android can't go back to an older version: if you choose
+"GitHub, stable" again, you keep the beta until the next release.
+
 The settings are part of Android's own backup, and move along to a new phone. The workouts and templates then come
 from your server.
 
@@ -90,12 +94,17 @@ server, so point those at one that holds nothing you need.
 The version comes from git. The commit with the tag `v0.3.1` is version 0.3.1, and seven commits later it is
 `0.3.1-dev.7`. A later build always counts as newer.
 
+Every push to `main` is tested, and then signed and put in the
+[pre-release `beta`](https://github.com/Johboh/workout-tracker/releases/tag/beta). That needs a change to the app,
+and a line about it under `Unreleased` in [CHANGELOG.md](CHANGELOG.md). The app shows those lines when it offers the
+update.
+
 To make a release: move what is under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) to the new version, commit,
 and push a tag such as `v0.3.1`. GitHub then tests, builds and signs the app, and publishes the release.
 
 ### Updates from your own server
 
-To try a build on a phone before it is released, choose Settings, About and updates, My server in the app, and
+To try a build on a phone before it is on GitHub at all, choose Settings, About and updates, My server in the app, and
 publish the build on your server:
 
 ```sh
@@ -123,9 +132,9 @@ keyPassword=…
 Android only updates an app with a build signed with the same key. If you build your own version, it can't
 update an app installed from the releases here, and the other way around.
 
-On GitHub the key is in the secrets of the environment `release`: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
-`KEY_ALIAS` and `KEY_PASSWORD`. Only a step of its own gets them, which signs the finished APK; Gradle never
-sees the key there.
+On GitHub the key is in the secrets of the environment `release`, which only `main` and tags starting with `v` can
+use: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Only a step of its own gets them, which
+signs the finished APK; Gradle never sees the key there.
 
 ## Licence
 

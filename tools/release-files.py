@@ -5,9 +5,11 @@
   tools/release-files.py <folder> --url-base <url>   for GitHub: latest.json with the notes inside, and
                                                      the APK's whole address, <url>/<file>
   tools/release-files.py --notes <version>           prints the changelog of a version
+  tools/release-files.py --unreleased                prints what is new since then; fails if that is nothing
 
-With --apk <file> the APK is that file: the one that was built, signed afterwards. Run it after `gradlew :app:assembleRelease`. What is new comes from CHANGELOG.md: one note per line item,
-under the version it came with; "Unreleased" counts as the version that was built.
+With --apk <file> the APK is that file: the one that was built, signed afterwards. Run it after
+`gradlew :app:assembleRelease`. What is new comes from CHANGELOG.md: one note per line item, under the version it
+came with; for "Unreleased" that is the build of the commit that wrote the line.
 """
 import argparse
 import datetime
@@ -16,6 +18,7 @@ import json
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -35,14 +38,37 @@ def sections(text):
     return [(h.strip(), b.strip()) for h, b in zip(parts[1::2], parts[2::2])]
 
 
+def git(*args):
+    return subprocess.run(["git", *args], cwd=REPO, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def line_codes(built_code):
+    """For each line of the changelog the version code of the build that brought it, if that isn't released yet."""
+    base = built_code // 1000 * 1000
+    tag = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*")
+    commits, codes = {}, []
+    for line in git("blame", "-l", "-s", "--root", "CHANGELOG.md").splitlines():
+        commit = line.split()[0]
+        if commit not in commits:
+            # Not committed yet: it comes with this very build.
+            commits[commit] = built_code if set(commit) == {"0"} else base + int(git("rev-list", "--count", f"{tag}..{commit}"))
+        codes.append(min(commits[commit], built_code))
+    return codes
+
+
 def notes(text, built_code):
     """[{version_code, note}], oldest first, as the server keeps them (the app gets them the other way)."""
     out = []
-    for heading, body in sections(text):
-        code = built_code if heading.lower() == "unreleased" else version_code(heading)
-        for item in reversed(re.split(r"^- ", body, flags=re.M)[1:]):
-            out.append({"version_code": code, "note": " ".join(item.split("\n\n")[0].split())})
-    return sorted(out, key=lambda n: n["version_code"])
+    codes = line_codes(built_code) if dict(sections(text)).get("Unreleased") else []
+    heading, lines = None, text.splitlines()
+    for number, line in enumerate(lines):
+        if line.startswith("## "):
+            heading = line[3:].strip()
+        elif heading and line.startswith("- "):
+            end = next((n for n in range(number + 1, len(lines)) if not lines[n].strip() or re.match(r"- |## ", lines[n])), len(lines))
+            code = max(codes[number:end]) if heading == "Unreleased" else version_code(heading)
+            out.append({"version_code": code, "note": " ".join(" ".join(lines[number:end])[2:].split())})
+    return sorted(reversed(out), key=lambda n: n["version_code"])
 
 
 def main():
@@ -51,6 +77,7 @@ def main():
     p.add_argument("--url-base")
     p.add_argument("--apk", type=pathlib.Path)
     p.add_argument("--notes", metavar="VERSION")
+    p.add_argument("--unreleased", action="store_true")
     a = p.parse_args()
     changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
 
@@ -61,6 +88,9 @@ def main():
         if found.get("Unreleased"):
             sys.exit(f"CHANGELOG.md still has changes under Unreleased: move them to {a.notes}")
         print(found[a.notes])
+        return
+    if a.unreleased:
+        print(dict(sections(changelog)).get("Unreleased") or sys.exit("CHANGELOG.md has nothing under Unreleased"))
         return
     if not a.folder:
         p.error("which folder?")
