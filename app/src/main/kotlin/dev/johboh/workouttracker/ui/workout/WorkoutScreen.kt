@@ -2,7 +2,7 @@ package dev.johboh.workouttracker.ui.workout
 
 import androidx.compose.runtime.produceState
 import dev.johboh.workouttracker.domain.session.Swaps
-import dev.johboh.workouttracker.domain.rower.RowerPiece
+import dev.johboh.workouttracker.domain.rower.Erg
 import dev.johboh.workouttracker.ui.blocks.LastTimeDialog
 import android.Manifest
 import android.content.pm.PackageManager
@@ -311,8 +311,8 @@ fun WorkoutScreen(
                 Swaps.from(ex)?.let { from ->
                     SwapLine(from, ex.id)
                 }
-                // Rowed on a Concept2: the monitor fills the set.
-                if (live && RowerPiece.fits(ex.fields)) RowerPanel(ex.id)
+                // Done on a Concept2: the monitor fills the set.
+                if (live) Erg.of(ex.name, ex.fields)?.let { RowerPanel(ex.id, it) }
                 // The same weight for a while: the next step, one tap away.
                 if (live && ex.id !in ui.noProgression) {
                     ui.past[ex.name]?.let { p -> Progression.suggest(ex, p.sessions, weightReminder, p.weights) }?.let { g ->
@@ -412,7 +412,7 @@ fun WorkoutScreen(
         )
     }
     ui.dialog?.let { EditDialogs(current, it, vm, onDismiss = vm::dismissDialog) }
-    if (s?.mode == SessionMode.Live && s.blocks.any { b -> b.exercises.any { RowerPiece.fits(it.fields) } }) RowerChoice()
+    if (s?.mode == SessionMode.Live && s.blocks.any { b -> b.exercises.any { Erg.of(it.name, it.fields) != null } }) RowerChoice()
     ui.offer?.let { LastTimeDialog(it, onUse = { vm.answerOffer(true) }, onEmpty = { vm.answerOffer(false) }, onDismiss = vm::dismissOffer) }
     if (ui.settingsOpen) WorkoutSettingsSheet(current, vm::closeSettings, vm::saveSettings)
     if (resolve) {

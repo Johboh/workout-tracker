@@ -6,7 +6,7 @@ with a server of your own: there is no account and no cloud.
 - Log sets, circuits and EMOMs, with rest timers, a plate calculator, records and suggested weights.
 - Plan workouts, and take the numbers from last time along to the next.
 - See your history, statistics and the muscles you worked.
-- Fill in rowing from a Concept2 monitor over Bluetooth, and share workouts with Health Connect.
+- Fill in sets from a Concept2 RowErg, SkiErg or BikeErg over Bluetooth, and share workouts with Health Connect.
 - A home-screen widget with what is up next.
 
 <p>

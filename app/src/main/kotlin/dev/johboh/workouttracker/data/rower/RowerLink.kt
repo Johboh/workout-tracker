@@ -4,6 +4,7 @@ import dev.johboh.workouttracker.data.repo.SessionRepo
 import dev.johboh.workouttracker.data.settings.SettingsStore
 import dev.johboh.workouttracker.domain.model.Session
 import dev.johboh.workouttracker.domain.model.SessionMode
+import dev.johboh.workouttracker.domain.rower.Erg
 import dev.johboh.workouttracker.domain.rower.FoundMonitor
 import dev.johboh.workouttracker.domain.rower.RowerFill
 import dev.johboh.workouttracker.domain.rower.RowerPiece
@@ -40,6 +41,10 @@ class RowerLink(
     private val _linked = MutableStateFlow<Long?>(null)
     val linked: StateFlow<Long?> = _linked.asStateFlow()
 
+    private val _erg = MutableStateFlow(Erg.Row)
+    /** The machine [linked] is done on: what to call it. */
+    val erg: StateFlow<Erg> = _erg.asStateFlow()
+
     /** The monitor connected to last, in this workout or one before. */
     val lastUsed: StateFlow<FoundMonitor?> = settings.lastRower.stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -62,15 +67,21 @@ class RowerLink(
         return status is RowerClient.Status.Reconnecting && sets.isNotEmpty() && sets.all { it.done }
     }
 
-    /** Connects (if not yet) and rows for [exerciseId] from now on. */
-    fun link(exerciseId: Long) {
-        select(exerciseId)
-        rower.connect(lastUsed.value)
+    /**
+     * Connects (if not yet) and rows for [exerciseId] from now on. Another kind of machine has a monitor of its own:
+     * the one before is let go, and it is looked for.
+     */
+    fun link(exerciseId: Long, erg: Erg = Erg.Row) {
+        val other = _linked.value != null && erg != _erg.value
+        if (other) rower.disconnect()
+        select(exerciseId, erg)
+        rower.connect(lastUsed.value.takeIf { !other })
         if (RowerService.neededFor(rower.status.value)) keepRunning()
     }
 
     /** Rows for [exerciseId], connected or not (the tests fill sets through [fill]). */
-    fun select(exerciseId: Long) {
+    fun select(exerciseId: Long, erg: Erg = Erg.Row) {
+        _erg.value = erg
         _linked.value = exerciseId
     }
 

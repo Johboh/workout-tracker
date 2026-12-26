@@ -3,6 +3,12 @@
 Every line under a version is shown in the app's update dialog, so keep them short and about the app.
 Changes that are not released yet go under `## Unreleased`, at the top.
 
+## Unreleased
+
+- Connect Concept2 is now there for the Bike Erg too: the monitor fills in the set, and shows your pace per 1000 m
+- The texts fit the machine you use: a rower, a Ski Erg or a Bike Erg
+- With both a rower and a Ski Erg in one workout, you can connect to the monitor of each
+
 ## 0.4.0
 
 - Settings, About and updates: you can choose to get betas, which have new changes before they are released

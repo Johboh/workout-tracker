@@ -41,38 +41,40 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.johboh.workouttracker.container
 import dev.johboh.workouttracker.data.rower.RowerClient.Status
+import dev.johboh.workouttracker.domain.rower.Erg
 import dev.johboh.workouttracker.domain.rower.FoundMonitor
 import dev.johboh.workouttracker.domain.rower.FoundMonitors.isSame
 import dev.johboh.workouttracker.domain.rower.RowerPiece
 import dev.johboh.workouttracker.ui.common.Values
 
 /**
- * A Concept2 monitor for an exercise rowed on one ([RowerPiece.fits]): connect, see the piece as
+ * A Concept2 monitor for an exercise done on one ([Erg]): connect, see the piece as
  * it goes, and its end fills the next set by itself ([dev.johboh.workouttracker.data.rower.RowerLink]).
  * Only on phones with Bluetooth Low Energy.
  */
 @Composable
-fun RowerPanel(exerciseId: Long) {
+fun RowerPanel(exerciseId: Long, erg: Erg) {
     val context = LocalContext.current
     val hasBle = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE) }
     if (!hasBle) return
     val link = context.container.rowerLink
     val status by link.rower.status.collectAsStateWithLifecycle()
     val linked by link.linked.collectAsStateWithLifecycle()
+    val linkedErg by link.erg.collectAsStateWithLifecycle()
     val piece by link.rower.piece.collectAsStateWithLifecycle()
     val found by link.rower.found.collectAsStateWithLifecycle()
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted.values.all { it }) link.link(exerciseId) else link.rower.fail("Bluetooth permission is needed to find the monitor")
+        if (granted.values.all { it }) link.link(exerciseId, erg) else link.rower.fail("Bluetooth permission is needed to find the monitor")
     }
-    fun connect() = if (link.rower.hasPermission()) link.link(exerciseId) else ask.launch(link.rower.permissions)
+    fun connect() = if (link.rower.hasPermission()) link.link(exerciseId, erg) else ask.launch(link.rower.permissions)
 
     val here = linked == exerciseId
     val modifier = Modifier.padding(horizontal = 16.dp)
     when {
-        // Rowing for another exercise: one tap moves it here.
-        !here && status is Status.Connected -> AssistChip(
-            onClick = { link.link(exerciseId) },
-            label = { Text("Use the rower here") },
+        // Used for another exercise: one tap moves it here. Not from a rower to a Ski Erg: that is another monitor.
+        !here && status is Status.Connected && linkedErg == erg -> AssistChip(
+            onClick = { link.link(exerciseId, erg) },
+            label = { Text("Use the ${erg.short} here") },
             leadingIcon = { Icon(Icons.Outlined.BluetoothConnected, null, Modifier.size(16.dp)) },
             modifier = modifier.testTag("rower_here_$exerciseId"),
         )
@@ -96,7 +98,7 @@ fun RowerPanel(exerciseId: Long) {
             Line {
                 Icon(Icons.Outlined.BluetoothConnected, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                 Text(
-                    describe((status as Status.Connected).monitor.name, piece),
+                    describe((status as Status.Connected).monitor.name, piece, erg),
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -105,7 +107,7 @@ fun RowerPanel(exerciseId: Long) {
             }
             Line {
                 Text(
-                    if (found) "This was on the monitor already. Did you row it now?" else "The next set fills in when the piece ends",
+                    if (found) "This was on the monitor already. Did you ${erg.verb} it now?" else "The next set fills in when the piece ends",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -123,7 +125,7 @@ fun RowerPanel(exerciseId: Long) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             Text(
                 if (piece.started && !piece.finished) {
-                    "Connection lost, reconnecting… Row on, and leave the result on the monitor: the set fills in from there."
+                    "Connection lost, reconnecting… Keep going, and leave the result on the monitor: the set fills in from there."
                 } else {
                     "The monitor is asleep or out of reach. It reconnects when it wakes."
                 },
@@ -138,7 +140,7 @@ fun RowerPanel(exerciseId: Long) {
             Text(
                 when (val s = status) {
                     is Status.Connecting -> "Connecting to ${s.name}…"
-                    is Status.Choosing -> "Which rowing machine?"
+                    is Status.Choosing -> which(erg)
                     is Status.Scanning -> s.found?.let { "Found $it, checking for more…" } ?: LOOKING
                     else -> LOOKING
                 },
@@ -149,6 +151,9 @@ fun RowerPanel(exerciseId: Long) {
         }
     }
 }
+
+/** "Which rowing machine?", "Which Bike Erg?" */
+private fun which(erg: Erg) = "Which ${if (erg == Erg.Row) "rowing machine" else erg.title}?"
 
 private const val LOOKING = "Looking for a PM5… wake the monitor"
 
@@ -161,10 +166,11 @@ fun RowerChoice() {
     val link = LocalContext.current.container.rowerLink
     val status by link.rower.status.collectAsStateWithLifecycle()
     val last by link.lastUsed.collectAsStateWithLifecycle()
+    val erg by link.erg.collectAsStateWithLifecycle()
     val monitors = (status as? Status.Choosing)?.monitors ?: return
     AlertDialog(
         onDismissRequest = link::unlink,
-        title = { Text("Which rowing machine?") },
+        title = { Text(which(erg)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("rower_choice")) {
                 Text(
@@ -215,11 +221,11 @@ private fun Line(modifier: Modifier = Modifier, content: @Composable androidx.co
 )
 
 /** "PM5 430123456 · 1 234 m · 4:12 · 1:58 /500m · 24 spm", or "… · ready" before the first stroke. */
-internal fun describe(name: String, p: RowerPiece): String {
-    if (!p.started) return "$name · ready, start rowing"
+internal fun describe(name: String, p: RowerPiece, erg: Erg): String {
+    if (!p.started) return "$name · ready, start ${erg.doing}"
     val parts = mutableListOf(name, "${Math.round(p.distanceM)} m", Values.duration(p.elapsedSec.toInt()))
-    (p.additional?.currentPaceSec?.takeIf { it > 0 } ?: p.averagePaceSec)?.let { parts += "${Values.duration(Math.round(it).toInt())} /500m" }
-    (p.additional?.strokeRate?.takeIf { it > 0 } ?: p.averageStrokeRate)?.let { parts += "$it spm" }
+    p.paceSec(erg.paceM)?.let { parts += "${Values.duration(Math.round(it).toInt())} /${erg.paceM}m" }
+    (p.additional?.strokeRate?.takeIf { it > 0 } ?: p.averageStrokeRate)?.let { parts += "$it ${erg.rate}" }
     if (p.finished) parts += "done"
     return parts.joinToString(" · ")
 }

@@ -24,7 +24,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the app running while it is connected to a rowing monitor. Without it Android freezes the
+ * Keeps the app running while it is connected to a Concept2 monitor. Without it Android freezes the
  * app some seconds after the screen goes off, and ends it when the monitor's messages (several a
  * second) pile up. It does nothing itself but show that it runs, and stops when the monitor is let
  * go or given up on. The connection is [RowerClient]'s.
@@ -75,7 +75,7 @@ class RowerService : Service() {
         )
         return NotificationCompat.Builder(this, SessionNotifications.CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Rowing machine")
+            .setContentTitle(container.rowerLink.erg.value.title)
             .setContentText(text(s))
             .setOngoing(true)
             .setOnlyAlertOnce(true)

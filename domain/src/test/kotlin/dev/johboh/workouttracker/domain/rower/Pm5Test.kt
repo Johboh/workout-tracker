@@ -65,8 +65,6 @@ class Pm5Test {
 
         p = p.with(Pm5.general(general(6_000, 2_500, Pm5.State.WORKOUT_END, rowing = 0))!!)
         assertTrue(p.finished)
-        assertTrue(RowerPiece.fits(fields))
-        assertFalse(RowerPiece.fits(listOf(Field.Weight, Field.Reps)))
     }
 
     @Test fun `heart rate - the summary's average, else over the live messages, none without a belt`() {
@@ -130,5 +128,34 @@ class Pm5Test {
         assertNull("the first piece's heart rate is not this one's", sets[1].values.heartRate)
         assertNull(sets[1].values.calories)
         assertEquals(2_000L, sets[1].checkedAt)
+    }
+
+    @Test fun `which machine an exercise is done on`() {
+        val row = listOf(Field.DistanceKM, Field.Rpm, Field.TimePer500, Field.Calories, Field.Time)
+        val bike = row - Field.TimePer500
+        assertEquals(Erg.Row, Erg.of("Rowing (Machine)", row))
+        assertEquals(Erg.Ski, Erg.of("Ski Erg", row))
+        for (name in listOf("Bike Erg", "BikeErg", "bike-erg intervals")) assertEquals(name, Erg.Bike, Erg.of(name, bike))
+        assertEquals("made as a cardio machine", Erg.Bike, Erg.of("Bike Erg", row))
+        for (name in listOf("Air Bike", "Cycling", "Recumbent Bike")) assertNull(name, Erg.of(name, bike))
+        assertNull(Erg.of("Squat", listOf(Field.Weight, Field.Reps)))
+        assertNull("nothing to fill in", Erg.of("Bike Erg", listOf(Field.Weight, Field.Reps)))
+    }
+
+    @Test fun `on a bike - the pace is per 1000 m, and the pedals' turns are its rpm`() {
+        // 5 minutes, 2500 m; right now 8.5 m a second and 85 turns a minute.
+        var p = RowerPiece().with(Pm5.general(general(30_000, 25_000, Pm5.State.ROW))!!)
+        assertEquals("over the piece, before a speed came", 120.0, p.paceSec(1000)!!, 1e-9)
+        p = p.with(Pm5.additional(bytes(le(30_000, 3), le(8_500, 2), b(85, 0), le(5_882, 2), le(6_000, 2), le(0, 2), le(0, 3), b(192)))!!)
+        assertEquals(1000 / 8.5, p.paceSec(1000)!!, 1e-9)
+        assertEquals(58.82, p.paceSec(500)!!, 1e-9)
+        val v = p.values(listOf(Field.DistanceKM, Field.Rpm, Field.Calories, Field.Time, Field.HeartRate))
+        assertEquals(2.5, v.distanceKM!!, 1e-9)
+        assertEquals(300, v.timeSec)
+        assertEquals(85.0, v.rpm!!, 1e-9)
+        assertNull(v.timePer500)
+        p = p.with(Pm5.general(general(30_000, 25_000, Pm5.State.WORKOUT_END, rowing = 0))!!)
+        assertEquals("done: over the whole piece", 120.0, p.paceSec(1000)!!, 1e-9)
+        assertNull(RowerPiece().paceSec(1000))
     }
 }

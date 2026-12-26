@@ -132,7 +132,7 @@ class RowerReconnectTest {
         shows(0, 0, State.WAIT_TO_BEGIN)
         shows(60, 250, State.ROW)
         lose()
-        rule.waitFor(hasText("Row on", substring = true))
+        rule.waitFor(hasText("Keep going", substring = true))
         shot(rule, rule.activity, "rower_reconnecting")
         back()
         shows(1200, 5000, State.LOGGED)

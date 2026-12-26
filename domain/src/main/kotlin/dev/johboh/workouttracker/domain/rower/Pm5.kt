@@ -55,12 +55,15 @@ object Pm5 {
 
     data class Additional(
         val elapsedSec: Double,
+        /** Strokes a minute; on a BikeErg the turns of the pedals. */
         val strokeRate: Int,
         /** Beats per minute; 0 without a heart rate belt. */
         val heartRate: Int,
         /** Seconds per 500 m. */
         val currentPaceSec: Double,
         val averagePaceSec: Double,
+        /** Metres a second. */
+        val speed: Double = 0.0,
     )
 
     data class Additional2(val elapsedSec: Double, val averageWatts: Int, val calories: Int)
@@ -101,6 +104,7 @@ object Pm5 {
         heartRate = heartRate(b, 6),
         currentPaceSec = u16(b, 7) * 0.01,
         averagePaceSec = u16(b, 9) * 0.01,
+        speed = u16(b, 3) * 0.001,
     )
 
     fun additional2(b: ByteArray): Additional2? = if (b.size < 8) null else Additional2(
@@ -150,6 +154,17 @@ data class RowerPiece(
             ?: additional?.averagePaceSec?.takeIf { it > 0 }
             ?: if (distanceM > 0) elapsedSec * 500 / distanceM else null
 
+    /**
+     * Seconds per [metres] right now, else over the piece. Per 500 m as the monitor says it; any other distance is
+     * worked out from metres and seconds, because the monitor's own pace is per 500 m.
+     */
+    fun paceSec(metres: Int): Double? = if (metres == 500) {
+        additional?.currentPaceSec?.takeIf { it > 0 } ?: averagePaceSec
+    } else {
+        additional?.speed?.takeIf { it > 0 && !finished }?.let { metres / it }
+            ?: if (distanceM > 0) elapsedSec * metres / distanceM else null
+    }
+
     val averageStrokeRate: Int?
         get() = summary?.averageStrokeRate?.takeIf { it > 0 }
             ?: average(strokeRates)
@@ -186,11 +201,6 @@ data class RowerPiece(
         if (Field.Calories in fields) calories?.let { v = v.with(Field.Calories, it.toDouble()) }
         if (Field.HeartRate in fields) averageHeartRate?.let { v = v.with(Field.HeartRate, it.toDouble()) }
         return v
-    }
-
-    companion object {
-        /** An exercise done on a Concept2 monitor: one with a pace per 500 m (rower, SkiErg). */
-        fun fits(fields: List<Field>): Boolean = Field.TimePer500 in fields
     }
 }
 
