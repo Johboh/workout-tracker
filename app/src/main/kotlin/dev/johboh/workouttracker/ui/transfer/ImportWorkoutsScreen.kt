@@ -337,10 +337,13 @@ private fun Muted(text: String, modifier: Modifier = Modifier) =
 
 @Composable
 private fun Done(d: ImportDoneDto, modifier: Modifier) = Column(modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val c = LocalContext.current.container
+    val server by c.settings.hasServer.collectAsStateWithLifecycle(true)
     Text("${TransferText.n(d.workouts, "workout")} with ${TransferText.n(d.sets, "set")}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("import_done"))
     if (d.skippedSets > 0) Text("${TransferText.n(d.skippedSets, "set")} left out, as you chose.")
     if (d.createdExercises.isNotEmpty()) {
-        Text("New exercises of your own: ${d.createdExercises.joinToString()}. Give them muscles and equipment in the library on the web page.")
+        Text("New exercises of your own: ${d.createdExercises.joinToString()}. " +
+            if (server) "Give them muscles and equipment in the library on the web page." else "Open one in a workout and tap Edit to give it muscles and equipment.")
     }
     Muted("They show in the history as from an external app. You can undo the import under Settings → Import and export.")
 }
