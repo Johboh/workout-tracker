@@ -199,6 +199,12 @@ private fun ServerPage(vm: SettingsViewModel, onOpenSyncStatus: () -> Unit) {
     SettingsGroup("On this phone") {
         SettingsNote("${TransferText.n(data.exercises, "exercise")} in the library", Modifier.testTag("exercise_count"))
         SettingsNote("${TransferText.n(data.workouts, "workout")} in the history", Modifier.testTag("workout_count"))
+        if (!connected) {
+            SettingsNote(
+                "If backup is turned on in Android's settings, it keeps a copy of your workouts, and they move along to a new phone. " +
+                    "You can also save them as a file, under Import and export.",
+            )
+        }
     }
     SettingsGroup("Server") {
         if (!connected) {
