@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 13,
-    "identityHash": "b88626e35b445af3445889def3f86656",
+    "identityHash": "c21620de0958e85c0eee9a864279bf1e",
     "entities": [
       {
         "tableName": "sync_meta",
@@ -203,7 +203,7 @@
       },
       {
         "tableName": "workout",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `source` TEXT NOT NULL, `client_id` TEXT, `start` INTEGER NOT NULL, `end` INTEGER, `name` TEXT NOT NULL, `comment` TEXT, `sync_state` TEXT NOT NULL, `set_count` INTEGER NOT NULL, `exercises` TEXT NOT NULL, `structure` TEXT, `template_id` TEXT, `template_update` TEXT, `swaps` TEXT NOT NULL DEFAULT '[]', `carried` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`key`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `source` TEXT NOT NULL, `client_id` TEXT, `start` INTEGER NOT NULL, `end` INTEGER, `name` TEXT NOT NULL, `comment` TEXT, `sync_state` TEXT NOT NULL, `set_count` INTEGER NOT NULL, `exercises` TEXT NOT NULL, `structure` TEXT, `template_id` TEXT, `template_update` TEXT, `swaps` TEXT NOT NULL DEFAULT '[]', `carried` INTEGER NOT NULL DEFAULT 0, `import_id` INTEGER, PRIMARY KEY(`key`))",
         "fields": [
           {
             "fieldPath": "key",
@@ -290,6 +290,11 @@
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
+          },
+          {
+            "fieldPath": "importId",
+            "columnName": "import_id",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -691,11 +696,63 @@
             "slot"
           ]
         }
+      },
+      {
+        "tableName": "workout_import",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `filename` TEXT, `created_at` INTEGER NOT NULL, `workouts` INTEGER NOT NULL, `sets` INTEGER NOT NULL, `created` TEXT NOT NULL, `undone_at` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "filename",
+            "columnName": "filename",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "workouts",
+            "columnName": "workouts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sets",
+            "columnName": "sets",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "created",
+            "columnName": "created",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "undoneAt",
+            "columnName": "undone_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b88626e35b445af3445889def3f86656')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c21620de0958e85c0eee9a864279bf1e')"
     ]
   }
 }

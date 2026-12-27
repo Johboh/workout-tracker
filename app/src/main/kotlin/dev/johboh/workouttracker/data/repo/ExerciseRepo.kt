@@ -13,11 +13,14 @@ import dev.johboh.workouttracker.data.library.LocalLibrary
 import dev.johboh.workouttracker.data.net.ExerciseDto
 import dev.johboh.workouttracker.domain.format.DomainJson
 import dev.johboh.workouttracker.domain.kinds.KindGuesser
+import dev.johboh.workouttracker.domain.kinds.NameDefaults
 import dev.johboh.workouttracker.domain.model.ExerciseRef
 import dev.johboh.workouttracker.domain.model.Field
+import dev.johboh.workouttracker.domain.model.Session
 import dev.johboh.workouttracker.domain.session.ExerciseLookup
 import dev.johboh.workouttracker.domain.time.Clock
 import dev.johboh.workouttracker.domain.model.HowLogged
+import dev.johboh.workouttracker.domain.transfer.KnownExercises
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -108,7 +111,7 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
         val taken = own.mapTo(HashSet()) { it.name.lowercase() }
         val byId = before.filter { it.exerciseId != null }.associateBy { it.exerciseId }
         val uses = db.workouts().exerciseUses().associate { it.exercise to it.uses }
-        val used = uses.keys + db.templates().all().flatMap { t -> TemplateRepo.decode(t.body).blocks.flatMap { b -> b.exercises.map { it.exercise } } }
+        val used = used()
 
         val new = list.filter { it.name.lowercase() !in taken }.map { d ->
             entity(d).copy(loggedWorkouts = uses[d.name]).withEditsOf(byId[d.id])
@@ -157,6 +160,43 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
         val known = list.filter { Field.parseColumns(it.columns) != null }.map { it.name }
         if (known.isNotEmpty()) dao.deleteOverrides(known)
     }
+
+    /** The exercises as an import looks for them. */
+    suspend fun known(): KnownExercises {
+        val all = dao.all()
+        return KnownExercises(all.associate { it.name to it.columns.orEmpty().toSet() }, all.flatMap { e -> e.aliases.map { it to e.name } }.toMap())
+    }
+
+    /** One of the user's own from nothing but its name and what its sets have: the rest is for the user to fill in. Returns its id. */
+    suspend fun create(name: String, fields: List<String>): String {
+        val id = "custom-" + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+        val type = if (fields.any { it in CARDIO }) "cardio" else "strength"
+        val how = NameDefaults.of(name)
+        dao.insert(
+            ExerciseEntity(
+                name = name, type = type, categories = LibraryExercise.categoriesOf(type, emptyList()), muscles = emptyList(),
+                fields = fields.ifEmpty { listOf("weight", "reps") }, volumeFactor = LibraryExercise.volumeFactor(how.perSide, how.perHand), loggedWorkouts = null,
+                present = true, exerciseId = id, perSide = how.perSide, perHand = how.perHand, setup = how.setup, details = encode(ExerciseDetails()),
+                custom = true, onlyHere = true,
+            ),
+        )
+        changes.incrementAndGet()
+        return id
+    }
+
+    /** Deletes one made here, if no workout and no saved workout has it and it was never edited. */
+    suspend fun deleteUnused(id: String) = db.withTransaction {
+        val e = dao.all().firstOrNull { it.exerciseId == id && it.onlyHere && it.edited.isEmpty() } ?: return@withTransaction
+        if (e.name in used()) return@withTransaction
+        dao.delete(e.name)
+        dao.deleteOverrides(listOf(e.name))
+        changes.incrementAndGet()
+    }
+
+    /** The exercises in logged workouts, saved workouts and the workout in progress. */
+    private suspend fun used(): Set<String> = db.workouts().exerciseUses().mapTo(HashSet()) { it.exercise } +
+        db.templates().all().flatMap { t -> TemplateRepo.decode(t.body).blocks.flatMap { b -> b.exercises.map { it.exercise } } } +
+        db.activeSession().get()?.let { s -> DomainJson.local.decodeFromString(Session.serializer(), s.body).blocks.flatMap { b -> b.exercises.map { it.name } } }.orEmpty()
 
     private fun entity(it: ExerciseDto) = ExerciseEntity(
         name = it.name,
@@ -214,6 +254,9 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
         }
     }
 }
+
+/** With one of these an exercise is cardio. */
+private val CARDIO = setOf("distanceKM", "calories", "time-per-500", "rpm", "heartRate")
 
 /** The columns the exercise logs: an edited `fields` first, else the latest logged set's, else the library's. */
 val ExerciseDto.columns: List<String>?

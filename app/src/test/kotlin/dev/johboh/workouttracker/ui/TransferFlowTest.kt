@@ -36,6 +36,7 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -56,7 +57,6 @@ class TransferFlowTest {
     private val requests = Collections.synchronizedList(mutableListOf<Pair<String, String>>())
     @Volatile private var preview = golden("preview")
     @Volatile private var undone = false
-    private val csv = "workout,start\r\nTEST Övre,1790000000000\r\n"
     private val file: Uri = Uri.parse("content://files.test/log%3A1")
 
     private fun golden(name: String) = requireNotNull(javaClass.getResource("/transfer/$name.json")).readText()
@@ -77,7 +77,6 @@ class TransferFlowTest {
                     "/import" -> 200 to golden("import")
                     "/imports" -> 200 to golden("imports").let { if (undone) it.replaceFirst("\"undone_at\": null", "\"undone_at\": \"2026-12-23T15:00:00+01:00\"") else it }
                     "/imports/2/undo" -> 200 to golden("undo").also { undone = true }
-                    "/export.csv" -> 200 to csv
                     else -> 404 to """{"error": "Not found"}"""
                 }
                 return MockResponse.Builder().code(code).body(body).build()
@@ -236,8 +235,9 @@ class TransferFlowTest {
         val asked = answer(Intent.ACTION_CREATE_DOCUMENT, to)
         assertTrue(asked.getStringExtra(Intent.EXTRA_TITLE)!!, Regex("""workouts-\d{8}-\d{6}\.csv""").matches(asked.getStringExtra(Intent.EXTRA_TITLE)!!))
         rule.waitUntil("written", 10_000) { rule.waitForIdle(); saved.size() > 0 }
-        assertEquals(csv, saved.toString("UTF-8"))
-        assertTrue("GET /export.csv?own=false" in requests.map { it.first })
+        val csv = saved.toString("UTF-8")
+        assertTrue(csv, csv.startsWith("workout,start,end,exercise,") && "\r\nTEST,1790000000000," in csv)
+        assertFalse("for another app", "heartRate" in csv.lines().first())
 
         // Shared: the same, handed to another app that may read just this file.
         rule.onNodeWithTag("transfer_share").performScrollTo().performClick()

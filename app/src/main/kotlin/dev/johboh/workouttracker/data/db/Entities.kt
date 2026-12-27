@@ -133,6 +133,8 @@ data class WorkoutEntity(
     @ColumnInfo(defaultValue = "[]") val swaps: List<Swap> = emptyList(),
     /** From v13: the phone has updated the template from it, so the server must not do it as well. */
     @ColumnInfo(defaultValue = "0") val carried: Boolean = false,
+    /** From v13: the [ImportEntity] it came with, until it is edited: undoing the import deletes it. */
+    @ColumnInfo(name = "import_id") val importId: Long? = null,
 ) {
     companion object {
         fun importedKey(start: Long) = "imported:$start"
@@ -246,6 +248,19 @@ data class TemplateEntity(
     /** From v13: the body before a workout updated it on the phone, for "Undo", and the key of that workout. */
     val undo: String? = null,
     @ColumnInfo(name = "carried_from") val carriedFrom: String? = null,
+)
+
+/** From v13: an import of a file done on this phone. With a server the imports are the server's. */
+@Entity(tableName = "workout_import")
+data class ImportEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val filename: String?,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    val workouts: Int,
+    val sets: Int,
+    /** The ids of the exercises it created. */
+    val created: List<String>,
+    @ColumnInfo(name = "undone_at") val undoneAt: Long? = null,
 )
 
 /** What an outbox item asks the server to do. Items of one family and key replace each other. */

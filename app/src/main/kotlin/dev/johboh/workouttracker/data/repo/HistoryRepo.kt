@@ -13,11 +13,17 @@ import dev.johboh.workouttracker.domain.stats.WorkoutRecords
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 
 /** Logged workouts from all sources, kept locally so history works offline. */
-class HistoryRepo(private val db: AppDatabase, private val templates: TemplateRepo? = null) {
+class HistoryRepo(
+    private val db: AppDatabase,
+    private val templates: TemplateRepo? = null,
+    private val hasServer: Flow<Boolean> = flowOf(true),
+) {
     private val dao = db.workouts()
 
     fun observeWorkouts(): Flow<List<WorkoutEntity>> = dao.observeAll()
@@ -25,14 +31,14 @@ class HistoryRepo(private val db: AppDatabase, private val templates: TemplateRe
     fun observeCount(): Flow<Int> = dao.observeCount()
 
     /**
-     * The history has been pulled from the server at least once. Before that an exercise with no
+     * All workouts are here: there is no server, or the history has been pulled at least once. Before that an exercise with no
      * sets here may well have some on the server, so "a first time is a record" must not apply.
      */
-    suspend fun pulled(): Boolean = db.syncMeta().get(dev.johboh.workouttracker.data.db.MetaKeys.LAST_HISTORY_SYNC) != null
+    suspend fun pulled(): Boolean = observePulled().first()
 
     /** [pulled], as it changes: on the first sync it turns true after the workouts are stored. */
     fun observePulled(): Flow<Boolean> =
-        db.syncMeta().observe(dev.johboh.workouttracker.data.db.MetaKeys.LAST_HISTORY_SYNC).map { it != null }.distinctUntilChanged()
+        combine(db.syncMeta().observe(dev.johboh.workouttracker.data.db.MetaKeys.LAST_HISTORY_SYNC), hasServer) { at, server -> at != null || !server }.distinctUntilChanged()
 
     suspend fun workout(key: String): WorkoutEntity? = dao.get(key)
 
@@ -144,8 +150,9 @@ class HistoryRepo(private val db: AppDatabase, private val templates: TemplateRe
             }
             val es = byStart[s.start] ?: continue
             // Keep the stored blocks only while they still describe these entries.
-            val structure = local?.structure?.takeIf { dao.entries(key).map(EntryEntity::toEntry) == es }
-            dao.put(entity(key, source, s.clientId, s, es, structure).copy(templateUpdate = local?.templateUpdate, carried = local?.carried == true), rows(key, es))
+            val same = local != null && dao.entries(key).map(EntryEntity::toEntry) == es
+            val w = entity(key, source, s.clientId, s, es, local?.structure?.takeIf { same })
+            dao.put(w.copy(templateUpdate = local?.templateUpdate, carried = local?.carried == true, importId = local?.importId?.takeIf { same }), rows(key, es))
             if (source == WorkoutSource.App) appCount++ else importedCount++
         }
 

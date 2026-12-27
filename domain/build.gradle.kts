@@ -18,6 +18,7 @@ kotlin {
 tasks.test {
     systemProperty("live", providers.gradleProperty("live").getOrElse("false"))
     providers.gradleProperty("serverUrl").orNull?.let { systemProperty("serverUrl", it) }
+    providers.gradleProperty("transfer").orNull?.let { systemProperty("transfer", it) } // TransferLikeServerTest
     testLogging { showStandardStreams = true }
 }
 

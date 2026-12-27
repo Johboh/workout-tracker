@@ -1,8 +1,13 @@
 package dev.johboh.workouttracker.data.transfer
 
+import android.app.Application
+import dev.johboh.workouttracker.TestData
+import dev.johboh.workouttracker.data.db.MetaKeys
+import dev.johboh.workouttracker.data.db.SyncMetaEntity
 import dev.johboh.workouttracker.data.net.ApiClient
+import dev.johboh.workouttracker.data.repo.ExerciseRepo
+import dev.johboh.workouttracker.data.repo.HistoryRepo
 import dev.johboh.workouttracker.data.sync.SyncResult
-import java.time.LocalDate
 import java.util.Base64
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -12,14 +17,20 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.SocketEffect
 import org.junit.After
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+/** With a server: it does the imports. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class TransferRepoTest {
+    private val db = TestData.memDb()
+    private val history = HistoryRepo(db)
     private val server = MockWebServer()
     private var synced: SyncResult = SyncResult.Ok
     private var waiting = 0
@@ -29,10 +40,13 @@ class TransferRepoTest {
     @Before fun start() {
         server.start()
         val url = server.url("/").toString().trimEnd('/')
-        repo = TransferRepo(ApiClient({ url }), sync = { calls += "sync"; synced }, waiting = { waiting })
+        repo = TransferRepo(ApiClient({ url }), sync = { all -> calls += if (all) "sync all" else "sync"; synced }, waiting = { waiting }, phone = PhoneTransfer(db, ExerciseRepo(db, TestData.FakeClock()), TestData.FakeClock()), pulled = { history.pulled() }, hasServer = { true })
     }
 
-    @After fun stop() = server.close()
+    @After fun stop() {
+        server.close()
+        db.close()
+    }
 
     private fun answer(body: String, code: Int = 200) = server.enqueue(MockResponse.Builder().code(code).body(body).build())
 
@@ -42,31 +56,19 @@ class TransferRepoTest {
 
     private val file = ImportFile("log.csv", "workout,start\r\nÖvre,1\r\n".toByteArray())
 
-    @Test fun `an export is the server's file, byte for byte`() = runTest {
-        val csv = "workout,start\r\n\"Övre, tung\",1\r\n"
-        answer(csv)
-        waiting = 2
-        val f = repo.export(null, null, plain = false).ok()
-        assertArrayEquals(csv.toByteArray(), f.bytes)
-        assertEquals("said, not hidden", 2, f.missing)
-        assertEquals("/export.csv", server.takeRequest().target)
-        assertEquals("what waits goes up first", listOf("sync"), calls)
-    }
-
-    @Test fun `an export of some days, for another app`() = runTest {
-        answer("workout,start\r\nA,1\r\n")
-        repo.export(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 23), plain = true).ok()
-        assertEquals("/export.csv?start_date=2026-12-01&end_date=2026-12-23&own=false", server.takeRequest().target)
-    }
-
-    @Test fun `an export without workouts is no file`() = runTest {
-        answer("workout,start\r\n")
-        assertEquals("There are no workouts in those days.", repo.export(null, null, false).failed())
+    @Test fun `an export is made here, of what the server has too`() = runTest {
+        synced = SyncResult.Offline
+        assertEquals("the workouts were never here", TransferRepo.OFFLINE, repo.export(null, null, false).failed())
+        val e = TestData.workout("Legs", 1_790_000_000_000)
+        history.applyServerHistory(listOf(TestData.summary(e, "app", "c1")), e, complete = true)
+        db.syncMeta().put(SyncMetaEntity(MetaKeys.LAST_HISTORY_SYNC, "1"))
+        assertTrue("\r\nLegs,1790000000000," in repo.export(null, null, false).ok().decodeToString())
+        assertEquals("what changed on the web page comes first", listOf("sync all", "sync all"), calls)
+        assertEquals(0, server.requestCount)
     }
 
     @Test fun `offline, nothing is asked of the server`() = runTest {
         synced = SyncResult.Offline
-        assertEquals(TransferRepo.OFFLINE, repo.export(null, null, false).failed())
         assertEquals(TransferRepo.OFFLINE, repo.preview(file).failed())
         assertEquals(TransferRepo.OFFLINE, repo.import(file, emptyMap(), false).failed())
         assertEquals(TransferRepo.OFFLINE, repo.undo(1).failed())
@@ -135,11 +137,5 @@ class TransferRepoTest {
         val list = repo.imports().ok()
         assertEquals(listOf(2L, 1L), list.map { it.id })
         assertEquals(3, list[0].left)
-    }
-
-    @Test fun `a file with only a header has no workouts`() {
-        assertFalse(TransferRepo.hasWorkouts("a,b".toByteArray()))
-        assertFalse(TransferRepo.hasWorkouts("a,b\r\n\r\n".toByteArray()))
-        assertTrue(TransferRepo.hasWorkouts("a,b\r\n1,2".toByteArray()))
     }
 }

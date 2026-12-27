@@ -107,14 +107,6 @@ interface ApiService {
     @POST("suggest")
     suspend fun suggest(@Body body: RequestBody): Response<dev.johboh.workouttracker.data.swap.SwapDto>
 
-    /** The workouts as a CSV file; without dates all of them, [own] false: only the columns other apps have too. */
-    @GET("export.csv")
-    suspend fun exportCsv(
-        @Query("start_date") from: String?,
-        @Query("end_date") to: String?,
-        @Query("own") own: Boolean?,
-    ): Response<ResponseBody>
-
     /** What importing a CSV file would do: {"file": base64, "filename"}. Nothing is stored. */
     @POST("import/preview")
     suspend fun importPreview(@Body body: RequestBody): Response<ImportPlanDto>

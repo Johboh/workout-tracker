@@ -277,4 +277,36 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun migrate12To13KeepsWhatIsThere() {
+        helper.createDatabase(db, 12).use {
+            it.execSQL(
+                "INSERT INTO exercise (name, type, categories, muscles, fields, volume_factor, logged_workouts, present, exercise_id, note) " +
+                    "VALUES ('Squat', 'strength', '[]', '[]', '[\"weight\",\"reps\"]', 1, 3, 1, 'squat', 'Mine')",
+            )
+            it.execSQL(
+                "INSERT INTO workout (`key`, source, client_id, start, `end`, name, comment, sync_state, set_count, exercises, structure, template_id) " +
+                    "VALUES ('c1', 'App', 'c1', 1, 2, 'W', NULL, 'Queued', 1, '[\"Squat\"]', NULL, 't1')",
+            )
+            it.execSQL(
+                "INSERT INTO entry (workout_key, idx, workout, start, `end`, exercise, reps, warmup, max, fail) " +
+                    "VALUES ('c1', 0, 'W', 1, 2, 'Squat', 8, 0, 0, 0)",
+            )
+            it.execSQL("INSERT INTO template (id, name, body, server_rev, dirty, deleted, updated_at, version) VALUES ('t1', 'W', '{}', 4, 0, 0, 1, 2)")
+        }
+        helper.runMigrationsAndValidate(db, 13, true).use {
+            it.query("SELECT note, custom, only_here, edited FROM exercise").use { c ->
+                c.moveToFirst()
+                assertEquals(listOf("Mine", "0", "0", "[]"), (0..3).map(c::getString))
+            }
+            it.query("SELECT w.sync_state, w.carried, w.import_id, e.reps FROM workout w JOIN entry e ON e.workout_key = w.`key`").use { c ->
+                c.moveToFirst()
+                assertEquals(listOf("Queued", "0", null, "8"), (0..3).map(c::getString))
+            }
+            it.query("SELECT server_rev, undo, carried_from FROM template").use { c ->
+                c.moveToFirst()
+                assertEquals(listOf("4", null, null), (0..2).map(c::getString))
+            }
+        }
+    }
 }

@@ -72,7 +72,7 @@ class AppContainer(context: Context) {
         exercises.observeHowLogged().stateIn(appScope, SharingStarted.Eagerly, emptyMap())
     }
 
-    val history: HistoryRepo by lazy { HistoryRepo(database, templates) }
+    val history: HistoryRepo by lazy { HistoryRepo(database, templates, settings.hasServer) }
 
     val templates: TemplateRepo by lazy { TemplateRepo(database, clock) }
 
@@ -196,8 +196,11 @@ class AppContainer(context: Context) {
     val transfer: dev.johboh.workouttracker.data.transfer.TransferRepo by lazy {
         dev.johboh.workouttracker.data.transfer.TransferRepo(
             api = ApiClient(baseUrl = { settings.serverUrl.first() }, okHttp = ApiClient.patientOkHttp()),
-            sync = { syncEngine.run() },
+            sync = { syncEngine.run(forceHistory = it) },
             waiting = { database.outbox().all().count { it.kind.family == OutboxKind.PutWorkout.family } },
+            phone = dev.johboh.workouttracker.data.transfer.PhoneTransfer(database, exercises, clock),
+            pulled = { history.pulled() },
+            hasServer = { settings.hasServer.first() },
         )
     }
 

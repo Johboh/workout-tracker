@@ -129,9 +129,8 @@ class TransferViewModel(
                 is Transferred.Failed -> r.message
                 is Transferred.Ok -> try {
                     val name = "workouts-${LocalDateTime.now().format(STAMP)}.csv"
-                    withContext(Dispatchers.IO) { keep(name, r.value.bytes) }
+                    withContext(Dispatchers.IO) { keep(name, r.value) }
                     _events.send(if (share) TransferEvent.Share(name) else TransferEvent.Save(name))
-                    if (r.value.missing > 0) _events.send(TransferEvent.Say("Not in the file: changes to ${TransferText.n(r.value.missing, "workout")}, which the server does not have yet"))
                     null
                 } catch (e: IOException) {
                     "The file could not be written: ${e.message}"

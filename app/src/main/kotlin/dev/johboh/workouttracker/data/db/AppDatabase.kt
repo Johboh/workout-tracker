@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.Flow
  * - v10: exercise.name_sv is gone (the Swedish names).
  * - v11: exercise.aliases.
  * - v12: the same tables; every imported workout has the one source External.
+ * - v13: what the app needs without a server: exercise.custom, edited, only_here; workout.carried, import_id;
+ *   template.undo, carried_from; workout_import.
  */
 @Database(
     entities = [
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.Flow
         TemplateEntity::class,
         OutboxEntity::class,
         ActiveSessionEntity::class,
+        ImportEntity::class,
     ],
     version = 13,
     exportSchema = true,
@@ -52,6 +55,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun templates(): TemplateDao
     abstract fun outbox(): OutboxDao
     abstract fun activeSession(): ActiveSessionDao
+    abstract fun imports(): ImportDao
 
     /** v8: forgets the templates' sync cursor, so the next sync pulls every template again. */
     class PullTemplatesAgain : androidx.room.migration.AutoMigrationSpec {

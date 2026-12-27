@@ -40,6 +40,12 @@ abstract class ExerciseDao {
         insertAll(list)
     }
 
+    @Insert
+    abstract suspend fun insert(e: ExerciseEntity)
+
+    @Query("DELETE FROM exercise WHERE name = :name")
+    abstract suspend fun delete(name: String)
+
     @androidx.room.Update
     abstract suspend fun update(e: ExerciseEntity)
 
@@ -167,6 +173,30 @@ abstract class WorkoutDao {
 
     @Query("SELECT exercise, COUNT(DISTINCT workout_key) AS uses FROM entry GROUP BY exercise ORDER BY uses DESC, exercise")
     abstract suspend fun exerciseUses(): List<ExerciseUse>
+}
+
+/** How many workouts are left of an import. */
+data class ImportLeft(@androidx.room.ColumnInfo(name = "import_id") val importId: Long, val workouts: Int)
+
+@Dao
+interface ImportDao {
+    @Insert
+    suspend fun add(i: ImportEntity): Long
+
+    @Query("SELECT * FROM workout_import ORDER BY id DESC")
+    suspend fun all(): List<ImportEntity>
+
+    @Query("SELECT * FROM workout_import WHERE id = :id")
+    suspend fun get(id: Long): ImportEntity?
+
+    @Query("UPDATE workout_import SET undone_at = :at WHERE id = :id")
+    suspend fun setUndone(id: Long, at: Long)
+
+    @Query("SELECT import_id, COUNT(*) AS workouts FROM workout WHERE import_id IS NOT NULL GROUP BY import_id")
+    suspend fun left(): List<ImportLeft>
+
+    @Query("SELECT `key` FROM workout WHERE import_id = :id")
+    suspend fun keysOf(id: Long): List<String>
 }
 
 @Dao
