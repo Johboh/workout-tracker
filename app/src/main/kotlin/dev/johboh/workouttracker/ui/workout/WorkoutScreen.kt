@@ -195,6 +195,7 @@ fun WorkoutScreen(
     val emomRunning = s?.blocks?.any { b -> EmomMath.position(b, now)?.let { !it.finished && !it.paused } == true } == true
     // So does a held set (a plank on the floor, the phone beside it), from ▶ until it is logged.
     val keepOn = emomRunning || s?.hold != null
+    // Those keep the screen on, so only the rest timer has to sound with the phone put away.
     val view = LocalView.current
     DisposableEffect(keepOn) {
         view.keepScreenOn = keepOn
@@ -582,7 +583,7 @@ private fun EmomPanel(
 }
 
 @Composable
-private fun RestBar(
+internal fun RestBar(
     rest: RestTimer,
     now: Long,
     onPause: () -> Unit,
@@ -624,9 +625,10 @@ private fun RestBar(
                 SoundButton(sound, "Rest timer sound", "rest_sound", onToggleSound)
                 if (!large) Text(
                     // Over: how much longer than planned, counting up.
-                    if (over) "Rest over · +${Values.clock(RestTimers.overMs(rest, now))}" else "Rest ${Values.clock(remaining)}",
+                    if (over) "Rest over +${Values.clock(RestTimers.overMs(rest, now))}" else "Rest ${Values.clock(remaining)}",
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                    maxLines = 1,
+                    // On a narrow phone the time goes below the word.
+                    maxLines = 2,
                     modifier = Modifier.weight(1f).testTag("rest_time"),
                 )
                 val tight = PaddingValues(horizontal = 6.dp)
