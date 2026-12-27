@@ -1,0 +1,37 @@
+Workout Tracker is a log for strength and conditioning. Plan your workouts, tick off your sets, and see how you get stronger. Everything is on your phone: there is no account, no ads and no subscription.
+
+LOG YOUR WORKOUT
+• Sets with weight and reps, time or distance
+• The numbers from last time are filled in, so you only change what is new
+• Circuits and EMOMs, with their own timers
+• A rest timer that sounds when the phone is in your pocket
+• Shows which plates to put on the bar, and suggests warm-up sets
+• Suggests more weight when you have done the same for a while
+
+PLAN
+• Save your workouts, and see which one is next
+• More than 700 exercises with instructions and the muscles they work
+• Add exercises of your own
+• A widget for your home screen
+
+SEE YOUR PROGRESS
+• Personal records, marked in your history
+• A chart for every exercise
+• The muscles you worked, and which ones are rested
+
+ROWING, SKIING AND CYCLING ON A CONCEPT2
+If you have a Concept2 RowErg, SkiErg or BikeErg with a monitor that has Bluetooth, the app fills in the distance, time and pace for you. You need the machine for that; without one you type the numbers.
+
+HEALTH CONNECT
+If you want, your workouts are saved in Health Connect, with distance and calories. The app can also read your weight from there, and show activities from other apps in your history. All of it is off until you turn it on.
+
+YOUR DATA IS YOURS
+• Export all your workouts as a CSV file, and import them from one
+• Works without a connection
+• No analytics. The app only looks on GitHub for new exercises
+• Open source: https://github.com/Johboh/workout-tracker
+• If you like to run your own server, the app can sync with it. That is optional and needs some technical knowledge
+
+Workout Tracker is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Ask a doctor or another healthcare professional for medical advice, and before you start a new kind of training.
+
+Workout Tracker is an independent project. It is not made by, or connected to, Concept2.
