@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -172,7 +173,7 @@ class EmomSheetTest {
         c.sessions.update { SessionOps.setValue(it, farmers.sets[0].id, Field.Weight, 32.0) }
         waitFor(hasTestTag("copy_rounds_${farmers.id}"))
         rule.onNodeWithTag("copy_rounds_${farmers.id}").assertTextContains("Copy to 4 later minutes")
-        rule.onNodeWithTag("copy_rounds_${farmers.id}").performClick()
+        rule.onNodeWithTag("copy_rounds_${farmers.id}").performScrollTo().performClick()
         rule.waitUntil(5_000) { runBlocking { c.sessions.current()!! }.blocks[1].exercises[0].sets.all { it.values.weight == 32.0 } }
         rule.waitUntil(5_000) { !exists(hasTestTag("copy_rounds_${farmers.id}")) }
 
