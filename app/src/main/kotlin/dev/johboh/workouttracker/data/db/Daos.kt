@@ -67,6 +67,9 @@ abstract class WorkoutDao {
     @Query("SELECT * FROM workout ORDER BY start DESC")
     abstract fun observeAll(): Flow<List<WorkoutEntity>>
 
+    @Query("SELECT COUNT(*) FROM workout")
+    abstract suspend fun count(): Int
+
     @Query("SELECT * FROM workout")
     abstract suspend fun all(): List<WorkoutEntity>
 

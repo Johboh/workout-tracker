@@ -11,6 +11,8 @@ import dev.johboh.workouttracker.data.db.MetaKeys
 import dev.johboh.workouttracker.data.db.OutboxEntity
 import dev.johboh.workouttracker.data.db.OutboxKind
 import dev.johboh.workouttracker.data.db.SyncMetaEntity
+import dev.johboh.workouttracker.data.db.WorkoutEntity
+import dev.johboh.workouttracker.data.db.WorkoutSource
 import dev.johboh.workouttracker.data.net.ApiClient
 import dev.johboh.workouttracker.data.net.ApiResult
 import dev.johboh.workouttracker.data.repo.ExerciseRenames
@@ -19,17 +21,20 @@ import dev.johboh.workouttracker.data.repo.HistoryRepo
 import dev.johboh.workouttracker.data.repo.TemplateRepo
 import dev.johboh.workouttracker.data.settings.SettingsStore
 import dev.johboh.workouttracker.data.net.TemplateCarryOverDto
+import dev.johboh.workouttracker.data.net.WorkoutDto
 import dev.johboh.workouttracker.domain.format.DomainJson
 import dev.johboh.workouttracker.domain.model.Session
 import dev.johboh.workouttracker.domain.model.TBlock
 import dev.johboh.workouttracker.domain.template.FinishLayout
 import dev.johboh.workouttracker.domain.template.TemplateUpdate
 import dev.johboh.workouttracker.domain.time.Clock
+import dev.johboh.workouttracker.domain.transfer.SameSets
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -91,6 +96,7 @@ class SyncEngine(
     private val clock: Clock,
     /** Without one there is nothing to sync, and that is no error. */
     private val hasServer: suspend () -> Boolean = { true },
+    private val switch: ServerSwitch = ServerSwitch(db, clock) { settings.serverUrl.first() },
 ) {
     private val outbox = db.outbox()
     private val workouts = db.workouts()
@@ -143,16 +149,36 @@ class SyncEngine(
         }
     }
 
+    /** No sync runs during [change]: one must not begin with a server and end with another. */
+    suspend fun changeServer(change: suspend () -> Unit) = mutex.withLock {
+        switch.remember()
+        change()
+    }
+
     private suspend fun steps(forceHistory: Boolean): SyncResult {
         // 1. Is the server there at all? If not, this fails fast.
         when (val h = api.call { health() }) {
             is ApiResult.Offline -> return SyncResult.Offline
             is ApiResult.HttpError -> return h.failed()
-            is ApiResult.Ok -> if (!h.value.ok) return SyncResult.Failed("The server is not healthy", true)
+            is ApiResult.Ok -> {
+                if (!h.value.ok) return SyncResult.Failed("The server is not healthy", true)
+                switch.reached(api, h.value)?.let { return it }
+            }
         }
 
         // A failing step does not stop the others; the first failure is reported.
         var failure: SyncResult? = null
+
+        // Exercises made here, before the workouts that have them. One it refuses, or an older server, does no harm:
+        // it stays an exercise of this phone, and its name is in the workouts all the same.
+        var exercisesSent = false
+        for ((id, body) in exercises.onlyHere()) {
+            when (api.call { putExercise(id, ApiClient.jsonBody(body)) }) {
+                is ApiResult.Offline -> return SyncResult.Offline
+                is ApiResult.HttpError -> {}
+                is ApiResult.Ok -> exercisesSent = true
+            }
+        }
 
         // 2. The outbox, in order. A refused item is blocked and the rest go on; a network or
         // server failure ends the run, to be retried later.
@@ -178,7 +204,7 @@ class SyncEngine(
 
         // 4. The exercise library: once after the app starts, on "Sync now", daily, or when empty.
         // The user edits exercises on the web page (per side, the bar, notes), so it is not kept long.
-        if (forceHistory || !libraryFetched || exercises.count() == 0 || isOlderThan(MetaKeys.LAST_LIBRARY_SYNC, LIBRARY_MAX_AGE_MS)) {
+        if (forceHistory || exercisesSent || !libraryFetched || exercises.count() == 0 || isOlderThan(MetaKeys.LAST_LIBRARY_SYNC, LIBRARY_MAX_AGE_MS)) {
             when (val r = api.call { exercises() }) {
                 is ApiResult.Offline -> return SyncResult.Offline
                 is ApiResult.HttpError -> failure = failure ?: r.failed()
@@ -243,10 +269,10 @@ class SyncEngine(
             // below picks the change up in this same run.
             val layout = if (w.templateId == null) null else FinishLayout.ofStored(w.structure)
             val update = if (w.carried) TemplateUpdate.None.api else w.templateUpdate
-            var r = api.call { putWorkout(key, ApiClient.workoutBody(entries, w.templateId, update, w.swaps, layout)) }
+            var r = api.call { putWorkout(key, ApiClient.workoutBody(entries, w.templateId, update, w.swaps, layout, imported = w.source.imported)) }
             if (r is ApiResult.HttpError && r.code == 422 && layout != null) {
                 // The layout only helps the carry-over: never let it keep the workout from the server.
-                r = api.call { putWorkout(key, ApiClient.workoutBody(entries, w.templateId, update, w.swaps)) }
+                r = api.call { putWorkout(key, ApiClient.workoutBody(entries, w.templateId, update, w.swaps, imported = w.source.imported)) }
             }
             when (r) {
                 is ApiResult.Ok -> {
@@ -261,6 +287,14 @@ class SyncEngine(
                         if (!r.retryable) workouts.setSyncState(key, SyncState.Failed)
                         return r.outcome()
                     }
+                    when (val there = api.call { workout(w.start.toString()) }) {
+                        is ApiResult.Offline -> return PushOutcome.Stop(SyncResult.Offline)
+                        is ApiResult.HttpError -> {}
+                        is ApiResult.Ok -> if (SameSets.same(entries, there.value.entries)) {
+                            takeOver(w, there.value)
+                            return PushOutcome.Done
+                        }
+                    }
                     db.withTransaction {
                         workouts.put(w.copy(start = w.start + 1), entries.mapIndexed { i, e -> EntryEntity.of(key, i, e.copy(start = e.start + 1)) })
                     }
@@ -269,6 +303,17 @@ class SyncEngine(
         }
         workouts.setSyncState(key, SyncState.Failed)
         return PushOutcome.Blocked("Another workout starts at the same time")
+    }
+
+    /**
+     * The server has this workout already, under another id: both imported the same file, or it was exported there and
+     * imported here. It is the server's from now on, and not sent.
+     */
+    private suspend fun takeOver(w: WorkoutEntity, there: WorkoutDto) = db.withTransaction {
+        val key = there.clientId ?: WorkoutEntity.importedKey(there.start)
+        val entries = workouts.entries(w.key).map { it.copy(workoutKey = key) }
+        workouts.delete(listOf(w.key))
+        workouts.put(w.copy(key = key, clientId = there.clientId, source = WorkoutSource.of(there.source), syncState = SyncState.Uploaded), entries)
     }
 
     sealed interface UndoResult {

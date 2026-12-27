@@ -176,7 +176,11 @@ class AppContainer(context: Context) {
 
     private val renames by lazy { ExerciseRenames(database, sessions, settings) }
 
-    val syncEngine: SyncEngine by lazy { SyncEngine(api, database, exercises, history, templates, settings, renames, clock, hasServer = { settings.hasServer.first() }) }
+    val syncEngine: SyncEngine by lazy { SyncEngine(api, database, exercises, history, templates, settings, renames, clock, hasServer = { settings.hasServer.first() }, switch = serverSwitch) }
+
+    val serverSwitch: dev.johboh.workouttracker.data.sync.ServerSwitch by lazy {
+        dev.johboh.workouttracker.data.sync.ServerSwitch(database, clock) { settings.serverUrl.first() }
+    }
 
     /** The exercises without a server: inside the app, and newer ones from GitHub. */
     val library: LocalLibrary by lazy {

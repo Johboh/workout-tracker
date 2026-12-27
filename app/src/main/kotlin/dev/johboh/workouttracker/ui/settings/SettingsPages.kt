@@ -43,6 +43,7 @@ import dev.johboh.workouttracker.alerts.Chime
 import dev.johboh.workouttracker.container
 import dev.johboh.workouttracker.data.library.LocalLibrary
 import dev.johboh.workouttracker.data.sync.SyncResult
+import dev.johboh.workouttracker.ui.transfer.TransferText
 import dev.johboh.workouttracker.data.update.GitHubReleases
 import dev.johboh.workouttracker.ui.common.Formats
 import dev.johboh.workouttracker.ui.common.Values
@@ -196,8 +197,8 @@ private fun ServerPage(vm: SettingsViewModel, onOpenSyncStatus: () -> Unit) {
         ) { Text(if (data.sync.running) "Syncing…" else "Sync now") }
     }
     SettingsGroup("On this phone") {
-        SettingsNote("${data.exercises} exercises in the library", Modifier.testTag("exercise_count"))
-        SettingsNote("${data.workouts} workouts in the history", Modifier.testTag("workout_count"))
+        SettingsNote("${TransferText.n(data.exercises, "exercise")} in the library", Modifier.testTag("exercise_count"))
+        SettingsNote("${TransferText.n(data.workouts, "workout")} in the history", Modifier.testTag("workout_count"))
     }
     SettingsGroup("Server") {
         if (!connected) {
@@ -221,13 +222,27 @@ private fun ServerPage(vm: SettingsViewModel, onOpenSyncStatus: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { withLocalNetwork(state.urlInput, vm::save) },
-                    enabled = state.urlInput.trim() != state.savedUrl,
+                    enabled = state.urlInput.trim() != state.savedUrl && !state.checking,
                     modifier = Modifier.testTag("save_server_url"),
-                ) { Text("Save") }
+                ) { Text(if (state.checking) "Checking…" else "Save") }
                 if (connected) TextButton(onClick = { leaving = true }, modifier = Modifier.testTag("leave_server")) { Text("Stop using the server") }
             }
         }
         if (!connected) WebLink("How to set up a server", GitHubReleases.SERVER_PROJECT, "server_setup")
+    }
+    state.others?.let { o ->
+        AlertDialog(
+            onDismissRequest = { vm.combine(false) },
+            title = { Text("Combine the workouts?") },
+            text = {
+                Text(
+                    "This server already has ${TransferText.n(o.there, "workout")}, and this phone has ${TransferText.n(o.here, "workout")} that the server does not have. " +
+                        "If you connect, both will have all of them. This cannot be undone in one go: you would have to delete workouts one by one.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { vm.combine(true) }, modifier = Modifier.testTag("confirm_combine")) { Text("Connect") } },
+            dismissButton = { TextButton(onClick = { vm.combine(false) }) { Text("Cancel") } },
+        )
     }
     if (leaving) {
         AlertDialog(

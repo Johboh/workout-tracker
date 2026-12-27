@@ -63,7 +63,7 @@ fun settingsViewModel(owner: ViewModelStoreOwner): SettingsViewModel {
     val context = LocalContext.current
     return viewModel(owner) {
         val c = context.container
-        SettingsViewModel(c.settings, c.exercises, c.history, c.syncEngine, c.syncScheduler, c.database.outbox(), c.templates)
+        SettingsViewModel(c.settings, c.exercises, c.history, c.syncEngine, c.syncScheduler, c.database.outbox(), c.templates, c.serverSwitch)
     }
 }
 

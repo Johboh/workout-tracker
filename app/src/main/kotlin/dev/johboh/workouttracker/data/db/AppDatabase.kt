@@ -96,6 +96,9 @@ interface SyncMetaDao {
 
     @Upsert
     suspend fun put(entity: SyncMetaEntity)
+
+    @Query("DELETE FROM sync_meta WHERE `key` = :key")
+    suspend fun delete(key: String)
 }
 
 /** The keys of sync_meta. */
@@ -111,4 +114,6 @@ object MetaKeys {
     const val LIBRARY_FROM = "library_from"
     /** When GitHub was last asked for newer exercises, and answered. */
     const val LIBRARY_LOOKED_AT = "library_looked_at"
+    /** The server this phone synced with last ([dev.johboh.workouttracker.data.sync.ServerSwitch]). */
+    const val SERVER = "server"
 }

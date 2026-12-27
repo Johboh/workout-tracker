@@ -23,6 +23,9 @@ import dev.johboh.workouttracker.domain.model.HowLogged
 import dev.johboh.workouttracker.domain.transfer.KnownExercises
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * The exercise library, from the server or, without one, from the app itself ([LocalLibrary]). Browsing and
@@ -182,6 +185,25 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
         )
         changes.incrementAndGet()
         return id
+    }
+
+    /** Those made here that no server has yet, by id, as sent to one. */
+    suspend fun onlyHere(): Map<String, JsonObject> = dao.all().filter { it.onlyHere && it.exerciseId != null }.associate { e ->
+        val d = details(e)
+        fun List<String>.json() = JsonArray(map(::JsonPrimitive))
+        e.exerciseId!! to JsonObject(
+            mapOf(
+                "name" to JsonPrimitive(e.name),
+                "type" to JsonPrimitive(e.type ?: "strength"),
+                "equipment" to JsonPrimitive(e.equipment),
+                "primary_muscles" to d.primaryMuscles.json(),
+                "secondary_muscles" to d.secondaryMuscles.json(),
+                "fields" to e.fields.orEmpty().json(),
+                "per_side" to JsonPrimitive(e.perSide),
+                "per_hand" to JsonPrimitive(e.perHand),
+                "setup" to e.setup.json(),
+            ),
+        )
     }
 
     /** Deletes one made here, if no workout and no saved workout has it and it was never edited. */

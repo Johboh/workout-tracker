@@ -39,6 +39,10 @@ interface ApiService {
     @PUT("workouts/{clientId}")
     suspend fun putWorkout(@Path("clientId") clientId: String, @Body body: RequestBody): Response<PutWorkoutDto>
 
+    /** An exercise made here without a server. 409: it has one with that name. */
+    @PUT("exercises/{id}")
+    suspend fun putExercise(@Path("id") id: String, @Body body: RequestBody): Response<okhttp3.ResponseBody>
+
     @DELETE("workouts/{clientId}")
     suspend fun deleteWorkout(@Path("clientId") clientId: String): Response<DeletedDto>
 

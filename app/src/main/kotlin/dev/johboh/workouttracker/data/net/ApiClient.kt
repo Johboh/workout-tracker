@@ -136,10 +136,13 @@ class ApiClient(
             templateUpdate: String? = null,
             swaps: List<dev.johboh.workouttracker.domain.session.Swap> = emptyList(),
             layout: List<dev.johboh.workouttracker.domain.model.TBlock>? = null,
+            /** From a file: the server keeps apart what was not logged in the app. */
+            imported: Boolean = false,
         ): RequestBody {
             val list = DomainJson.entries.encodeToJsonElement(ListSerializer(Entry.serializer()), entries)
             val body = buildJsonObject {
                 put("entries", list)
+                if (imported) put("source", JsonPrimitive("import"))
                 if (templateId != null) {
                     put("template_id", JsonPrimitive(templateId))
                     if (templateUpdate != null && templateUpdate != "values") put("template_update", JsonPrimitive(templateUpdate))

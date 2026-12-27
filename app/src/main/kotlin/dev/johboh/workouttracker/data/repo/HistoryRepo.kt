@@ -140,10 +140,12 @@ class HistoryRepo(
         var appCount = 0
         var keptLocal = 0
         for (s in summaries) {
-            val source = WorkoutSource.of(s.source)
-            val key = s.clientId ?: if (source.imported) WorkoutEntity.importedKey(s.start) else continue
+            val said = WorkoutSource.of(s.source)
+            val key = s.clientId ?: if (said.imported) WorkoutEntity.importedKey(s.start) else continue
             serverKeys += key
             val local = dao.get(key)
+            // A server before 0.3.0 takes what was imported here for the app's own.
+            val source = if (local?.source == WorkoutSource.External) WorkoutSource.External else said
             if (local != null && local.syncState != SyncState.Uploaded) {
                 keptLocal++
                 continue

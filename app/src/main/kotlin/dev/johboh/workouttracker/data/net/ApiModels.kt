@@ -10,7 +10,12 @@ import kotlinx.serialization.Serializable
 // the app.
 
 @Serializable
-data class HealthDto(val ok: Boolean = false, val time: String? = null)
+data class HealthDto(
+    val ok: Boolean = false,
+    val time: String? = null,
+    /** Which data it has, whatever its address; null before 0.3.0. */
+    val id: String? = null,
+)
 
 @Serializable
 data class ExercisesDto(val count: Int = 0, val exercises: List<ExerciseDto> = emptyList())

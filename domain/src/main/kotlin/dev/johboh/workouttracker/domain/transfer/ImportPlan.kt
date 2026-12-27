@@ -90,6 +90,14 @@ class KnownExercises(private val fields: Map<String, Set<String>>, others: Map<S
     }
 }
 
+object SameSets {
+    /** Whether two workouts have the same sets, by the values in [columns]; their starts are compared elsewhere. */
+    fun same(a: List<Entry>, b: List<Entry>, columns: Set<String> = Columns.SHARED.toSet() + Columns.HEART_RATE + Columns.SETUP): Boolean {
+        fun value(e: Entry, c: String) = Columns.of(e, c).let { if (c == "workout") (it as String).trim() else it }
+        return a.size == b.size && a.zip(b).all { (x, y) -> (columns - "start").all { value(x, it) == value(y, it) } }
+    }
+}
+
 /** A workout that is here already. */
 data class WorkoutHere(val start: Long, val end: Long?, val name: String)
 
@@ -193,7 +201,7 @@ class ImportPlan private constructor(val file: WorkoutFile, private val exercise
                     e.copy(exercise = known ?: spelled.getOrPut(KnownExercises.fold(e.exercise)) { e.exercise.trim().replace(Regex("""\s+"""), " ") })
                 }
                 if (start in byStart) {
-                    (if (same(entries, sets[start].orEmpty(), file.columns)) plan.same else plan.different) += Planned(start, entries)
+                    (if (SameSets.same(entries, sets[start].orEmpty(), file.columns)) plan.same else plan.different) += Planned(start, entries)
                     continue
                 }
                 val end = entries.first().end ?: start
@@ -201,11 +209,6 @@ class ImportPlan private constructor(val file: WorkoutFile, private val exercise
                 if (other == null) plan.new += Planned(start, entries) else plan.overlap += Planned(start, entries, other)
             }
             return plan
-        }
-
-        private fun same(entries: List<Entry>, there: List<Entry>, columns: Set<String>): Boolean {
-            fun value(e: Entry, c: String) = Columns.of(e, c).let { if (c == "workout") (it as String).trim() else it }
-            return entries.size == there.size && entries.zip(there).all { (a, b) -> (columns - "start").all { value(a, it) == value(b, it) } }
         }
 
         /** The columns with values in these sets, as an exercise's fields. */

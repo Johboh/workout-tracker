@@ -9,6 +9,7 @@ import dev.johboh.workouttracker.data.db.OutboxDao
 import dev.johboh.workouttracker.data.repo.ExerciseRepo
 import dev.johboh.workouttracker.data.repo.HistoryRepo
 import dev.johboh.workouttracker.data.settings.SettingsStore
+import dev.johboh.workouttracker.data.sync.ServerSwitch
 import dev.johboh.workouttracker.data.sync.SyncEngine
 import dev.johboh.workouttracker.data.sync.SyncScheduler
 import dev.johboh.workouttracker.data.sync.SyncStatus
@@ -30,6 +31,10 @@ data class SettingsState(
     val savedUrl: String = "",
     val urlInput: String = "",
     val error: String? = null,
+    /** Seeing what is at the address that was entered. */
+    val checking: Boolean = false,
+    /** Another server with workouts of its own: to be asked about. */
+    val others: ServerSwitch.Found.Others? = null,
     val savedBodyweight: Double? = null,
     val bodyweightDate: LocalDate? = null,
     val bodyweightInput: String = "",
@@ -46,10 +51,11 @@ class SettingsViewModel(
     private val settings: SettingsStore,
     exercises: ExerciseRepo,
     history: HistoryRepo,
-    engine: SyncEngine,
+    private val engine: SyncEngine,
     private val scheduler: SyncScheduler,
     outbox: OutboxDao,
     private val templates: TemplateRepo,
+    private val switch: ServerSwitch,
     private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
     private val _state = MutableStateFlow(SettingsState())
@@ -96,34 +102,54 @@ class SettingsViewModel(
         urlTouched = false
         bodyweightTouched = false
         _state.update {
-            it.copy(urlInput = it.savedUrl, error = null, bodyweightInput = it.savedBodyweight?.let(::formatKg).orEmpty(), bodyweightError = null)
+            it.copy(urlInput = it.savedUrl, error = null, others = null, bodyweightInput = it.savedBodyweight?.let(::formatKg).orEmpty(), bodyweightError = null)
         }
     }
 
     fun onUrlChange(text: String) {
         urlTouched = true
-        _state.update { it.copy(urlInput = text, error = null) }
+        _state.update { it.copy(urlInput = text, error = null, others = null) }
     }
 
-    fun save() = storeUrl(_state.value.urlInput)
-
-    private fun storeUrl(input: String) {
+    /** Looks at the server first: nothing is saved for one that does not answer, and [SettingsState.others] is asked about. */
+    fun save() {
+        if (_state.value.checking) return
+        val url = when (val r = ServerUrl.parse(_state.value.urlInput)) {
+            is ServerUrl.Result.Valid -> r.url
+            is ServerUrl.Result.Invalid -> return _state.update { it.copy(error = r.reason) }
+        }
+        _state.update { it.copy(checking = true, error = null) }
         viewModelScope.launch {
-            when (val result = settings.setServerUrl(input)) {
-                is ServerUrl.Result.Valid -> {
-                    urlTouched = false
-                    _state.update { it.copy(urlInput = result.url, savedUrl = result.url, error = null) }
-                    _messages.send("Server address saved")
-                }
-                is ServerUrl.Result.Invalid -> _state.update { it.copy(error = result.reason) }
+            val found = switch.look(url)
+            _state.update { it.copy(checking = false) }
+            when (found) {
+                is ServerSwitch.Found.Unusable -> _state.update { it.copy(error = found.message) }
+                is ServerSwitch.Found.Others -> _state.update { it.copy(others = found) }
+                ServerSwitch.Found.Fine -> store(url)
             }
         }
+    }
+
+    /** The answer to [SettingsState.others]. */
+    fun combine(yes: Boolean) {
+        if (_state.value.others == null) return
+        _state.update { it.copy(others = null) }
+        val url = (ServerUrl.parse(_state.value.urlInput) as? ServerUrl.Result.Valid)?.url ?: return
+        if (yes) viewModelScope.launch { store(url) }
+    }
+
+    private suspend fun store(url: String) {
+        engine.changeServer { settings.setServerUrl(url) }
+        urlTouched = false
+        _state.update { it.copy(urlInput = url, savedUrl = url, error = null) }
+        _messages.send("Server address saved")
+        scheduler.syncNow()
     }
 
     /** Back to using the app without a server. What is on the phone stays. */
     fun leaveServer() {
         viewModelScope.launch {
-            settings.clearServerUrl()
+            engine.changeServer { settings.clearServerUrl() }
             templates.carryOverWaiting()
             discardEdits()
             _messages.send("The app no longer uses a server")
