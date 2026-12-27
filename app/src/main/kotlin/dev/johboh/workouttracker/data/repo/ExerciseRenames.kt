@@ -3,6 +3,8 @@ package dev.johboh.workouttracker.data.repo
 import androidx.room.withTransaction
 import dev.johboh.workouttracker.data.db.AppDatabase
 import dev.johboh.workouttracker.data.db.MetaKeys
+import dev.johboh.workouttracker.data.db.OutboxKind
+import dev.johboh.workouttracker.data.db.SyncState
 import dev.johboh.workouttracker.data.db.SyncMetaEntity
 import dev.johboh.workouttracker.data.net.ExerciseDto
 import dev.johboh.workouttracker.data.settings.SettingsStore
@@ -34,6 +36,32 @@ class ExerciseRenames(
             workouts(name)
             templates(name)
             db.syncMeta().put(SyncMetaEntity(MetaKeys.EXERCISE_NAMES, mark))
+        }
+    }
+
+    /**
+     * The user gave an exercise of their own another name. Unlike with one from the server, a server does not know the
+     * new name: what has it is sent again.
+     */
+    suspend fun rename(old: String, new: String, now: Long) {
+        val names = mapOf(old to new)
+        val name = { n: String -> names[n] ?: n }
+        settings.renameExercises(names)
+        sessions.update { it.renamed(name) }
+        db.withTransaction {
+            val before = db.workouts().all().associateBy { it.key }
+            val saved = db.templates().all().associateBy { it.id }
+            overrides(names)
+            workouts(name)
+            templates(name)
+            for (t in db.templates().all().filter { !it.deleted && it.body != saved[it.id]?.body }) {
+                db.templates().upsert(t.copy(dirty = true, version = t.version + 1))
+                db.outbox().enqueue(OutboxKind.PutTemplate, t.id, now)
+            }
+            for (w in db.workouts().all().filter { it.syncState == SyncState.Uploaded && it != before[it.key] }) {
+                db.workouts().update(w.copy(syncState = SyncState.Queued, carried = true))
+                db.outbox().enqueue(OutboxKind.PutWorkout, w.key, now)
+            }
         }
     }
 

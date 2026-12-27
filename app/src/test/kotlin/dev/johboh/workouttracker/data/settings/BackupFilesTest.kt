@@ -1,6 +1,7 @@
 package dev.johboh.workouttracker.data.settings
 
 import android.database.sqlite.SQLiteDatabase
+import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.test.core.app.ApplicationProvider
 import dev.johboh.workouttracker.App
 import dev.johboh.workouttracker.container
@@ -23,6 +24,8 @@ class BackupFilesTest {
         val app = ApplicationProvider.getApplicationContext<App>()
         val c = app.container
         c.settings.setServerUrl("https://test.invalid")
+        // After other tests the settings still go to the folder of the first one's app.
+        app.preferencesDataStoreFile("settings").apply { parentFile!!.mkdirs(); createNewFile() }
         c.database.syncMeta().put(SyncMetaEntity("test", "kept"))
         assertEquals(listOf("settings.preferences_pb"), BackupAgent.files(app).map { it.name })
 

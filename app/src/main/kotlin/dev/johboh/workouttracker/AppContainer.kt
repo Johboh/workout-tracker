@@ -174,7 +174,7 @@ class AppContainer(context: Context) {
         )
     }
 
-    private val renames by lazy { ExerciseRenames(database, sessions, settings) }
+    val renames by lazy { ExerciseRenames(database, sessions, settings) }
 
     val syncEngine: SyncEngine by lazy { SyncEngine(api, database, exercises, history, templates, settings, renames, clock, hasServer = { settings.hasServer.first() }, switch = serverSwitch) }
 

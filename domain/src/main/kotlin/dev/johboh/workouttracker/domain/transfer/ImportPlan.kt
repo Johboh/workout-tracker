@@ -11,6 +11,9 @@ class KnownExercises(private val fields: Map<String, Set<String>>, others: Map<S
 
     operator fun contains(name: String) = name in fields
 
+    /** Without [name]. */
+    fun fieldsBut(name: String?): Map<String, Set<String>> = fields.filterKeys { it != name }
+
     /** The exercise's own name: the same but for case, spaces and the kind of apostrophe, or another name it has or had. */
     fun find(name: String): String? = if (name in fields) name else names[fold(name)]
 

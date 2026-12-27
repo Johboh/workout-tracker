@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.Info
@@ -206,6 +207,11 @@ fun ExercisePickerScreen(
     multi: Boolean,
     similarTo: String? = null,
     suggestFor: dev.johboh.workouttracker.data.swap.SuggestRequest? = null,
+    /** The exercise the user just made: picked like a tap on it. */
+    made: String? = null,
+    consumeMade: () -> Unit = {},
+    /** Make one, called what was searched for. */
+    onNew: (String) -> Unit,
     onPicked: (List<String>) -> Unit,
     onInfo: (String) -> Unit,
     onBack: () -> Unit,
@@ -219,6 +225,11 @@ fun ExercisePickerScreen(
     val done by vm.done.collectAsStateWithLifecycle()
     done?.let { picked ->
         androidx.compose.runtime.LaunchedEffect(picked) { onPicked(picked) }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(made) {
+        if (made != null && made !in state.selected) vm.toggle(made)
+        if (made != null) consumeMade()
     }
 
     Scaffold(
@@ -270,12 +281,15 @@ fun ExercisePickerScreen(
             if (state.loading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else if (state.results.isEmpty()) {
-                Text(
-                    if (state.filter.similar) "No exercise in the library works the same main muscles."
-                    else "No exercises match.",
-                    modifier = Modifier.padding(24.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column {
+                    Text(
+                        if (state.filter.similar) "No exercise in the library works the same main muscles."
+                        else "No exercises match.",
+                        modifier = Modifier.padding(24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    NewExercise(query.trim(), onNew)
+                }
             } else {
                 LazyColumn(Modifier.fillMaxSize().testTag("picker_list")) {
                     val f = state.filter
@@ -317,6 +331,7 @@ fun ExercisePickerScreen(
                                 .testTag("pick_${e.name}"),
                         )
                     }
+                    item(key = "new") { NewExercise(query.trim(), onNew) }
                 }
             }
         }
@@ -324,6 +339,15 @@ fun ExercisePickerScreen(
 
     state.askKind?.let { name -> KindDialog(name, onChoose = vm::chooseKind) }
 }
+
+/** At the end of the list, and when nothing was found. */
+@Composable
+private fun NewExercise(query: String, onNew: (String) -> Unit) = ListItem(
+    headlineContent = { Text(if (query.isEmpty()) "Add your own exercise" else "Add “$query” as your own exercise") },
+    supportingContent = { Text("For an exercise that is not in the list") },
+    leadingContent = { Icon(Icons.Filled.Add, null, tint = MaterialTheme.colorScheme.primary) },
+    modifier = Modifier.clickable { onNew(query) }.testTag("picker_new"),
+)
 
 /** Smart shuffle: exercises that fit the workout, picked like the list's (a tap selects one). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

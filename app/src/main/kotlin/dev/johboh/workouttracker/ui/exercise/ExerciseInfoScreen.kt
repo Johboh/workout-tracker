@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,6 +69,8 @@ fun ExerciseInfoScreen(
     onBack: () -> Unit,
     onOpenExercise: (String) -> Unit,
     onOpenHistory: ((String) -> Unit)? = null,
+    /** Change an exercise the user made on this phone. */
+    onEdit: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     // Read again once the server's copy is in, which may carry edits made on the web page.
@@ -84,12 +88,36 @@ fun ExerciseInfoScreen(
     }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text("Delete $name?") },
+            text = { Text("The exercise is removed from this phone. That is only possible if none of your workouts has it.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = false
+                    scope.launch {
+                        val gone = info?.exercise?.exerciseId?.let { context.container.exercises.deleteUnused(it) } == true
+                        if (gone) onBack() else snackbar.showSnackbar("$name is in your workouts or saved workouts, so it stays.")
+                    }
+                }, modifier = Modifier.testTag("confirm_delete_exercise")) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } },
+        )
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(name, maxLines = 1) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                actions = {
+                    if (onEdit != null && info?.exercise?.onlyHere == true) {
+                        IconButton(onClick = { onEdit(name) }, modifier = Modifier.testTag("edit_exercise")) { Icon(Icons.Outlined.Edit, "Edit") }
+                        IconButton(onClick = { deleting = true }, modifier = Modifier.testTag("delete_exercise")) { Icon(Icons.Outlined.Delete, "Delete") }
+                    }
+                },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },

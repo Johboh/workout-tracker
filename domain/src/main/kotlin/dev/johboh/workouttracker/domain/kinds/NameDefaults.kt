@@ -11,6 +11,11 @@ data class NameDefaults(val perSide: Boolean, val perHand: Boolean, val setup: L
         private val NO_BENCH = Regex("push-up|machine chest press", RegexOption.IGNORE_CASE)
         private val ROWER = Regex("""\browing \(machine\)|\browing machine\b|\brower\b|\bergometer\b""", RegexOption.IGNORE_CASE)
 
+        private val EZ = Regex("""\bEZ\b""")
+
+        /** What the bar weighs that is loaded with plates on both sides; null: it is not done with one. */
+        fun usualBar(name: String, equipment: String?): Double? = if (equipment != "barbell") null else if (EZ.containsMatchIn(name)) 10.0 else 20.0
+
         fun of(name: String): NameDefaults {
             val oneSide = ONE_SIDE.containsMatchIn(name)
             return NameDefaults(

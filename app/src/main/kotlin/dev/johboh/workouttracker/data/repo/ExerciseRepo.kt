@@ -172,7 +172,7 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
 
     /** One of the user's own from nothing but its name and what its sets have: the rest is for the user to fill in. Returns its id. */
     suspend fun create(name: String, fields: List<String>): String {
-        val id = "custom-" + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+        val id = newId()
         val type = if (fields.any { it in CARDIO }) "cardio" else "strength"
         val how = NameDefaults.of(name)
         dao.insert(
@@ -186,6 +186,39 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
         changes.incrementAndGet()
         return id
     }
+
+    /**
+     * Makes [new], or changes the one called [was] into it; its history then has to follow the name
+     * ([ExerciseRenames.rename]). Only for exercises made here. Returns why it can't be, or null. [groups]: the muscle
+     * groups with their muscles.
+     */
+    suspend fun saveOwn(new: OwnExercise, was: String?, groups: Map<String, List<String>>): String? = db.withTransaction {
+        val name = new.name.trim().replace(Regex("""\s+"""), " ")
+        val old = was?.let { dao.get(it) }
+        if (name.isEmpty()) return@withTransaction "Give the exercise a name."
+        if (was != null && old?.onlyHere != true) return@withTransaction "This exercise can't be changed on the phone."
+        val others = KnownExercises(known().fieldsBut(was), dao.all().filter { it.name != was }.flatMap { e -> e.aliases.map { it to e.name } }.toMap())
+        others.find(name)?.let { return@withTransaction "There is already an exercise called $it." }
+        if (!others.creatable(name)) return@withTransaction "The name is too long."
+        val muscles = LibraryExercise.groupsOf(new.primaryMuscles, groups)
+        val before = old ?: ExerciseEntity(
+            name = name, type = null, categories = emptyList(), muscles = emptyList(), fields = null, volumeFactor = 1, loggedWorkouts = null, present = true,
+            exerciseId = newId(), custom = true, onlyHere = true,
+        )
+        val e = before.copy(
+            name = name, type = new.type, categories = LibraryExercise.categoriesOf(new.type, muscles), muscles = muscles, fields = new.fields.map { it.column }, loggedFields = null,
+            equipment = new.equipment, perSide = new.perSide, perHand = new.perHand, volumeFactor = LibraryExercise.volumeFactor(new.perSide, new.perHand),
+            barKg = NameDefaults.usualBar(name, new.equipment), setup = NameDefaults.of(name).setup,
+            details = encode((old?.let(::details) ?: ExerciseDetails()).copy(primaryMuscles = new.primaryMuscles, secondaryMuscles = new.secondaryMuscles - new.primaryMuscles.toSet())),
+        )
+        if (was != null) dao.delete(was)
+        dao.insert(e)
+        dao.deleteOverrides(listOfNotNull(was, name))
+        changes.incrementAndGet()
+        null
+    }
+
+    private fun newId() = "custom-" + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
 
     /** Those made here that no server has yet, by id, as sent to one. */
     suspend fun onlyHere(): Map<String, JsonObject> = dao.all().filter { it.onlyHere && it.exerciseId != null }.associate { e ->
@@ -206,13 +239,14 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
         )
     }
 
-    /** Deletes one made here, if no workout and no saved workout has it and it was never edited. */
-    suspend fun deleteUnused(id: String) = db.withTransaction {
-        val e = dao.all().firstOrNull { it.exerciseId == id && it.onlyHere && it.edited.isEmpty() } ?: return@withTransaction
-        if (e.name in used()) return@withTransaction
+    /** Deletes one made here, if no workout and no saved workout has it. False: it stays. */
+    suspend fun deleteUnused(id: String): Boolean = db.withTransaction {
+        val e = dao.all().firstOrNull { it.exerciseId == id && it.onlyHere } ?: return@withTransaction false
+        if (e.name in used()) return@withTransaction false
         dao.delete(e.name)
         dao.deleteOverrides(listOf(e.name))
         changes.incrementAndGet()
+        true
     }
 
     /** The exercises in logged workouts, saved workouts and the workout in progress. */

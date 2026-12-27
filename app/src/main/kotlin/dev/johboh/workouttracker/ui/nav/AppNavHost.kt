@@ -24,6 +24,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import dev.johboh.workouttracker.ui.exercise.ExerciseInfoScreen
+import dev.johboh.workouttracker.ui.exercise.OwnExerciseScreen
 import dev.johboh.workouttracker.ui.home.HomeScreen
 import dev.johboh.workouttracker.ui.picker.ExercisePickerScreen
 import dev.johboh.workouttracker.ui.settings.SettingsPage
@@ -54,6 +55,8 @@ import kotlinx.serialization.Serializable
     val skipRecent: Boolean = true,
 )
 @Serializable data class ExerciseInfoRoute(val name: String)
+/** A new exercise of the user's own, called [name] to begin with, or a change of the one called [edit]. */
+@Serializable data class OwnExerciseRoute(val name: String = "", val edit: String? = null)
 @Serializable data object ImportTemplatesRoute
 @Serializable data object WorkoutRoute
 @Serializable data object FinishRoute
@@ -66,6 +69,8 @@ import kotlinx.serialization.Serializable
 
 /** The picker's result travels back in the previous entry's SavedStateHandle under this key. */
 const val PICKED = "picked"
+/** The key under which the form for an exercise hands back its name. */
+const val MADE = "made"
 
 @Composable
 fun AppNavHost(nav: NavHostController = rememberNavController()) {
@@ -219,7 +224,11 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         }
         composable<ExercisePickerRoute> { entry ->
             val route = entry.toRoute<ExercisePickerRoute>()
+            val made by entry.savedStateHandle.getStateFlow<String?>(MADE, null).collectAsStateWithLifecycle()
             ExercisePickerScreen(
+                made = made,
+                consumeMade = { entry.savedStateHandle[MADE] = null },
+                onNew = { nav.navigate(OwnExerciseRoute(it)) { launchSingleTop = true } },
                 title = route.title,
                 multi = route.multi,
                 similarTo = route.similarTo,
@@ -234,11 +243,26 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
             )
         }
         composable<ExerciseInfoRoute> { entry ->
+            // It can have got another name while this page was open.
+            val made by entry.savedStateHandle.getStateFlow<String?>(MADE, null).collectAsStateWithLifecycle()
             ExerciseInfoScreen(
-                name = entry.toRoute<ExerciseInfoRoute>().name,
+                name = made ?: entry.toRoute<ExerciseInfoRoute>().name,
                 onBack = { nav.popBackStack() },
+                onEdit = { nav.navigate(OwnExerciseRoute(edit = it)) { launchSingleTop = true } },
                 onOpenExercise = { nav.navigate(ExerciseInfoRoute(it)) },
                 onOpenHistory = { nav.navigate(ExerciseHistoryRoute(it)) },
+            )
+        }
+        composable<OwnExerciseRoute> { entry ->
+            val route = entry.toRoute<OwnExerciseRoute>()
+            OwnExerciseScreen(
+                name = route.name,
+                edit = route.edit,
+                onSaved = { name ->
+                    nav.previousBackStackEntry?.savedStateHandle?.set(MADE, name)
+                    nav.popBackStack()
+                },
+                onBack = { nav.popBackStack() },
             )
         }
         composable<ImportTemplatesRoute> {
@@ -248,4 +272,4 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
 }
 
 /** Screens that may be open while a workout is in progress. */
-private val SESSION_ROUTES = listOf(WorkoutRoute::class, FinishRoute::class, ExercisePickerRoute::class, ExerciseInfoRoute::class, ExerciseHistoryRoute::class)
+private val SESSION_ROUTES = listOf(WorkoutRoute::class, FinishRoute::class, ExercisePickerRoute::class, ExerciseInfoRoute::class, OwnExerciseRoute::class, ExerciseHistoryRoute::class)
