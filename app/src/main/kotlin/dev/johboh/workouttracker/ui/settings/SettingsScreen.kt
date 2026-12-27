@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.johboh.workouttracker.BuildConfig
 import dev.johboh.workouttracker.container
 import dev.johboh.workouttracker.data.sync.SyncResult
 
@@ -51,7 +52,7 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
     Health("Health Connect", Icons.Outlined.MonitorHeart),
     Server("Server and sync", Icons.Outlined.CloudSync),
     Transfer("Import and export", Icons.Outlined.ImportExport),
-    App("About and updates", Icons.Outlined.Info),
+    App(if (BuildConfig.UPDATES_ITSELF) "About and updates" else "About", Icons.Outlined.Info),
     ;
 
     val tag: String get() = "settings_${name.lowercase()}"

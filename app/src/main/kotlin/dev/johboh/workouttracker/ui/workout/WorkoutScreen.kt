@@ -93,6 +93,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.johboh.workouttracker.alerts.AskForExactTimers
 import dev.johboh.workouttracker.container
 import dev.johboh.workouttracker.domain.model.BlockType
 import dev.johboh.workouttracker.domain.model.Entry
@@ -196,6 +197,7 @@ fun WorkoutScreen(
     // So does a held set (a plank on the floor, the phone beside it), from ▶ until it is logged.
     val keepOn = emomRunning || s?.hold != null
     // Those keep the screen on, so only the rest timer has to sound with the phone put away.
+    AskForExactTimers(runs = s?.rest != null && !keepOn)
     val view = LocalView.current
     DisposableEffect(keepOn) {
         view.keepScreenOn = keepOn

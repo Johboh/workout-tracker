@@ -18,9 +18,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import dev.johboh.workouttracker.data.update.GitHubReleases
 import dev.johboh.workouttracker.ui.theme.WorkoutTrackerTheme
 
 /**
@@ -50,6 +53,8 @@ class HealthPrivacyActivity : ComponentActivity() {
                             Text(heading, style = MaterialTheme.typography.titleMedium)
                             Text(body, style = MaterialTheme.typography.bodyLarge)
                         }
+                        val uriHandler = LocalUriHandler.current
+                        TextButton(onClick = { runCatching { uriHandler.openUri(GitHubReleases.PRIVACY) } }) { Text("The whole privacy policy") }
                     }
                 }
             }
@@ -80,8 +85,9 @@ class HealthPrivacyActivity : ComponentActivity() {
                 "Imported workouts are not written: the app they came from speaks for them. Nothing else is read.",
             "Where it goes" to
                 "What is written goes only to Health Connect on this phone. What is read stays on this phone, except " +
-                "a body weight read from a scale, which goes with your workouts to your own workout server, as the body " +
-                "weight always has. Your workouts themselves go to your own workout server, as they always have.",
+                "a body weight read from a scale, which goes with your workouts to your own workout server, if you " +
+                "connected one. Your workouts themselves go there too. Nothing goes to the maker of the app, and nothing is " +
+                "used for ads or sold.",
             "Stopping" to
                 "Turn it off in the app's settings, or take away the permission in Health Connect. Sessions already " +
                 "written stay in Health Connect until you delete them there.",

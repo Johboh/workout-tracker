@@ -40,6 +40,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.johboh.workouttracker.alerts.Chime
+import dev.johboh.workouttracker.alerts.ExactTimers
+import dev.johboh.workouttracker.alerts.exactTimersAllowed
 import dev.johboh.workouttracker.container
 import dev.johboh.workouttracker.data.library.LocalLibrary
 import dev.johboh.workouttracker.data.sync.SyncResult
@@ -103,6 +105,16 @@ private fun TimersPage(vm: SettingsViewModel) {
     val scope = rememberCoroutineScope()
     val playing = remember { arrayOfNulls<Job>(1) }
     var picking by rememberSaveable { mutableStateOf(false) }
+    if (!exactTimersAllowed()) {
+        val context = LocalContext.current
+        SettingsGroup(null) {
+            SettingsLink(
+                "Let the timers sound on time",
+                "When the screen is off, Android can hold back the sound. Allow alarms and reminders, and you hear it on the second.",
+                "exact_timers", onClick = { ExactTimers.open(context) }, opensPage = false,
+            )
+        }
+    }
     fun preview(style: Chime.Style) {
         playing[0]?.cancel()
         playing[0] = scope.launch { tones.preview(style) }
@@ -292,6 +304,10 @@ private fun AppPage() {
     SettingsGroup("On GitHub") {
         WebLink("Workout Tracker app", GitHubReleases.PROJECT, "github_app")
         WebLink("Workout Tracker server", GitHubReleases.SERVER_PROJECT, "github_server")
+    }
+    SettingsGroup("Privacy") {
+        SettingsNote("The app has no account, no ads and no analytics.")
+        WebLink("Privacy policy", GitHubReleases.PRIVACY, "privacy_policy")
     }
     SettingsGroup("Licences") {
         SettingsNote(

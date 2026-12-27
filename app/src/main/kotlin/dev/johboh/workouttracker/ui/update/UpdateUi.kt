@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.johboh.workouttracker.BuildConfig
 import dev.johboh.workouttracker.data.update.ReleaseNote
 import dev.johboh.workouttracker.data.update.UpdateController
 import dev.johboh.workouttracker.data.update.UpdateSource
@@ -96,7 +97,7 @@ fun UpdatesGroup(
     onSource: (UpdateSource) -> Unit,
     checkOnOpen: Boolean,
     onCheckOnOpen: (Boolean) -> Unit,
-) = SettingsGroup("Updates") {
+) = SettingsGroup(if (BuildConfig.UPDATES_ITSELF) "Updates" else "Version") {
     val available by u.available.collectAsStateWithLifecycle()
     val status by u.status.collectAsStateWithLifecycle()
     val progress by u.progress.collectAsStateWithLifecycle()
@@ -107,7 +108,7 @@ fun UpdatesGroup(
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).testTag("app_version"),
     )
     if (!u.supported) {
-        SettingsNote("Only the release app updates itself.")
+        SettingsNote(if (BuildConfig.UPDATES_ITSELF) "Only the release app updates itself." else "Google Play updates the app.")
         return@SettingsGroup
     }
     SettingsNote("Get updates from")

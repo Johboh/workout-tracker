@@ -48,6 +48,11 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     /** Look for a newer version when the app is opened. Off: only with the button in Settings. */
     val updateCheck: Flow<Boolean> = store.data.map { it[UPDATE_CHECK] ?: true }.distinctUntilChanged()
 
+    /** Was the user asked to let the timers sound on the exact second? */
+    val exactTimersAsked: Flow<Boolean> = store.data.map { it[EXACT_TIMERS_ASKED] ?: false }.distinctUntilChanged()
+
+    suspend fun setExactTimersAsked() = store.edit { it[EXACT_TIMERS_ASKED] = true }
+
     suspend fun setUpdateCheck(on: Boolean) = store.edit { it[UPDATE_CHECK] = on }
 
     /** The body weight in kg that fills the `bodyweight` column, and the day it was set. */
@@ -311,6 +316,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val HEALTH_ACTIVITIES = androidx.datastore.preferences.core.booleanPreferencesKey("health_activities")
 
         private val UPDATE_SOURCE = stringPreferencesKey("update_source")
+        private val EXACT_TIMERS_ASKED = androidx.datastore.preferences.core.booleanPreferencesKey("exact_timers_asked")
         private val UPDATE_CHECK = androidx.datastore.preferences.core.booleanPreferencesKey("update_check")
         private val SERVER_URL = stringPreferencesKey("server_url")
         private val BODYWEIGHT = doublePreferencesKey("bodyweight")

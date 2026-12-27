@@ -151,13 +151,14 @@ class AppContainer(context: Context) {
             api = api,
             gitHub = dev.johboh.workouttracker.data.update.GitHubReleases(),
             source = { settings.updateSource.first() },
-            updater = if (!BuildConfig.DEBUG && android.os.Build.VERSION.SDK_INT >= 28) {
+            updater = if (!BuildConfig.DEBUG && BuildConfig.UPDATES_ITSELF && android.os.Build.VERSION.SDK_INT >= 28) {
                 dev.johboh.workouttracker.data.update.AppUpdater(appContext)
             } else {
                 null
             },
             baseUrl = { settings.serverUrl.first() },
             scope = appScope,
+            version = BuildConfig.VERSION_NAME,
             mayLook = { settings.updateCheck.first() && sessions.current() == null },
         )
     }

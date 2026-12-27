@@ -95,6 +95,7 @@ android {
         versionCode = appVersionCode
         versionName = if (commitsSince == 0) releaseVersion else "$releaseVersion-dev.$commitsSince"
         buildConfigField("long", "EXERCISES_VERSION", exercisesPin.getProperty("version") + "L")
+        buildConfigField("boolean", "UPDATES_ITSELF", "true")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -120,6 +121,12 @@ android {
             isMinifyEnabled = false
             resValue("string", "app_name", "Workout Tracker")
             signingConfig = signingConfigs.findByName("release")
+        }
+        // For Google Play: ./gradlew :app:bundlePlay. The same app and key, but updated by Google Play, see src/play.
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "UPDATES_ITSELF", "false")
         }
     }
 

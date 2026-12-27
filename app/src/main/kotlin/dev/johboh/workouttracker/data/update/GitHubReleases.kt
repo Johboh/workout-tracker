@@ -51,6 +51,7 @@ class GitHubReleases(
 
     companion object {
         const val PROJECT = "https://github.com/Johboh/workout-tracker"
+        const val PRIVACY = "$PROJECT/blob/main/PRIVACY.md"
 
         /** The server. */
         const val SERVER_PROJECT = "https://github.com/Johboh/workout-tracker-backend"

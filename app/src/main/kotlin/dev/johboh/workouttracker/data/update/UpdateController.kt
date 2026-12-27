@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
  * In-app updates, from GitHub or the user's server ([UpdateSource]): checked when the app is opened
  * and from Settings. A newer release than this app offers itself in a dialog; Update downloads, checks and
  * installs it ([AppUpdater]). Release builds only: [updater] is null for debug builds (another
- * package) and on Android 8, and then nothing happens.
+ * package), in the app from Google Play and on Android 8, and then nothing happens.
  */
 class UpdateController(
     private val api: ApiClient,
@@ -26,11 +26,12 @@ class UpdateController(
     /** May the app look by itself when it is opened? Not when turned off, or while a workout is going. */
     private val mayLook: suspend () -> Boolean = { true },
     private val now: () -> Long = System::currentTimeMillis,
+    private val version: String = "",
 ) {
     val supported: Boolean get() = updater != null
 
     /** This app's version, for Settings. */
-    val current: String get() = updater?.currentVersionName.orEmpty()
+    val current: String get() = updater?.currentVersionName ?: version
 
     /** The newest release, when it is newer than this app. */
     private val _available = MutableStateFlow<ReleaseDto?>(null)
