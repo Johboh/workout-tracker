@@ -61,7 +61,7 @@ If the server is on your home network, Android 17 asks if the app may reach devi
 - Your server, if you have one.
 - YouTube, when you tap a link to a video.
 
-Nothing else is sent anywhere.
+Nothing else is sent anywhere. The details are in the [privacy policy](PRIVACY.md).
 
 ## Build and test
 
@@ -124,6 +124,14 @@ update.
 To make a release: move what is under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) to the new version, commit,
 and push a tag such as `v0.3.1`. GitHub then tests, builds and signs the app, and publishes the release.
 
+### Google Play
+
+The version for Google Play is a build of its own (`:app:bundlePlay`): Google Play updates it, so it doesn't look for
+updates itself, and it asks before it uses exact alarms for the timers. A beta goes to the internal test there, and a
+release to production, once Google has reviewed it. A beta is left out while Google reviews a release, because it would
+end that review. The texts and pictures of the store page are in [fastlane](fastlane/metadata/android/en-US); they are
+put in Play Console by hand.
+
 ### Updates from your own server
 
 To try a build on a phone before it is on GitHub at all, choose Settings, About and updates, My server in the app, and
@@ -156,7 +164,9 @@ update an app installed from the releases here, and the other way around.
 
 On GitHub the key is in the secrets of the environment `release`, which only `main` and tags starting with `v` can
 use: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Only a step of its own gets them, which
-signs the finished APK; Gradle never sees the key there.
+signs the finished APK; Gradle never sees the key there. For Google Play there are also `PLAY_UPLOAD_KEYSTORE_BASE64`
+and `PLAY_UPLOAD_PASSWORD`, a key that is only for uploading, and `PLAY_SERVICE_ACCOUNT`, the JSON key of a Google
+service account that may publish the app. Without that one, nothing is sent to Google Play.
 
 ## Licence
 
