@@ -94,7 +94,7 @@ fun TemplateDetailScreen(
                         IconButton(onClick = { menu = true }, modifier = Modifier.testTag("template_menu")) { Icon(Icons.Outlined.MoreVert, "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             // Takes back what the last workout carried over; not while a local edit waits.
-                            if (item?.template?.canUndo == true && item?.pending != true) {
+                            if (item?.template?.canUndo == true && (item?.undoHere == true || item?.pending != true)) {
                                 DropdownMenuItem(text = { Text("Undo last update") }, modifier = Modifier.testTag("undo_template"), onClick = {
                                     menu = false
                                     scope.launch {
@@ -164,9 +164,8 @@ fun TemplateDetailScreen(
                 Text("Not uploaded yet: it goes to the server on the next sync.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
             }
             TemplateBlocks(s, onInfo)
-            val pending = item?.pending == true
-            MusclesWorked(key = pending to t, modifier = Modifier.padding(top = 16.dp), title = "Muscles this works", planned = true) {
-                c.muscles.forTemplate(templateId, onServer = !pending, template = t)
+            MusclesWorked(key = t, modifier = Modifier.padding(top = 16.dp), title = "Muscles this works", planned = true) {
+                c.muscles.forTemplate(templateId, t)
             }
         }
     }

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 13,
-    "identityHash": "cbc7202bd263ee1b209e1922192dea48",
+    "identityHash": "b88626e35b445af3445889def3f86656",
     "entities": [
       {
         "tableName": "sync_meta",
@@ -203,7 +203,7 @@
       },
       {
         "tableName": "workout",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `source` TEXT NOT NULL, `client_id` TEXT, `start` INTEGER NOT NULL, `end` INTEGER, `name` TEXT NOT NULL, `comment` TEXT, `sync_state` TEXT NOT NULL, `set_count` INTEGER NOT NULL, `exercises` TEXT NOT NULL, `structure` TEXT, `template_id` TEXT, `template_update` TEXT, `swaps` TEXT NOT NULL DEFAULT '[]', PRIMARY KEY(`key`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `source` TEXT NOT NULL, `client_id` TEXT, `start` INTEGER NOT NULL, `end` INTEGER, `name` TEXT NOT NULL, `comment` TEXT, `sync_state` TEXT NOT NULL, `set_count` INTEGER NOT NULL, `exercises` TEXT NOT NULL, `structure` TEXT, `template_id` TEXT, `template_update` TEXT, `swaps` TEXT NOT NULL DEFAULT '[]', `carried` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`key`))",
         "fields": [
           {
             "fieldPath": "key",
@@ -283,6 +283,13 @@
             "affinity": "TEXT",
             "notNull": true,
             "defaultValue": "'[]'"
+          },
+          {
+            "fieldPath": "carried",
+            "columnName": "carried",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -496,7 +503,7 @@
       },
       {
         "tableName": "template",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `body` TEXT NOT NULL, `server_rev` INTEGER, `dirty` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `last_used_at` INTEGER, `updated_at` INTEGER NOT NULL, `version` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `body` TEXT NOT NULL, `server_rev` INTEGER, `dirty` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `last_used_at` INTEGER, `updated_at` INTEGER NOT NULL, `version` INTEGER NOT NULL, `undo` TEXT, `carried_from` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -549,6 +556,16 @@
             "columnName": "version",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "undo",
+            "columnName": "undo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "carriedFrom",
+            "columnName": "carried_from",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -678,7 +695,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'cbc7202bd263ee1b209e1922192dea48')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b88626e35b445af3445889def3f86656')"
     ]
   }
 }

@@ -161,7 +161,6 @@ fun WorkoutScreen(
     val largeRest by context.container.settings.largeRestTimer.collectAsStateWithLifecycle(initialValue = false)
     var burst by remember { mutableIntStateOf(0) }
     val swapState by vm.swap.state.collectAsStateWithLifecycle()
-    val baseUrl by produceState<String?>(null) { value = context.container.settings.serverUrl.first() }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
@@ -403,7 +402,6 @@ fun WorkoutScreen(
     swapState?.let { st ->
         SwapSheet(
             state = st,
-            baseUrl = baseUrl,
             onPick = vm::swapTo,
             onShowOthers = vm.swap::showOthers,
             onRetry = vm.swap::retry,

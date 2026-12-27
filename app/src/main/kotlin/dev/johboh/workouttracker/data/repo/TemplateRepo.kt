@@ -6,10 +6,19 @@ import dev.johboh.workouttracker.data.db.MetaKeys
 import dev.johboh.workouttracker.data.db.OutboxKind
 import dev.johboh.workouttracker.data.db.SyncMetaEntity
 import dev.johboh.workouttracker.data.db.TemplateEntity
+import dev.johboh.workouttracker.data.db.WorkoutEntity
 import dev.johboh.workouttracker.data.net.ServerTemplateDto
+import dev.johboh.workouttracker.domain.format.BlockInference
 import dev.johboh.workouttracker.domain.format.DomainJson
+import dev.johboh.workouttracker.domain.model.Entry
 import dev.johboh.workouttracker.domain.model.Template
+import dev.johboh.workouttracker.domain.template.FinishLayout
+import dev.johboh.workouttracker.domain.template.TemplateCarryOver
+import dev.johboh.workouttracker.domain.template.TemplateUpdate
 import dev.johboh.workouttracker.domain.time.Clock
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -23,6 +32,8 @@ data class TemplateItem(
     val updatedAt: Long,
     /** Changed here and not yet on the server. */
     val pending: Boolean,
+    /** The phone made the last update from a workout, and can take it back without the server. */
+    val undoHere: Boolean = false,
 )
 
 /**
@@ -85,6 +96,69 @@ class TemplateRepo(private val db: AppDatabase, private val clock: Clock) {
     /** Every live template's revision, by id: to see what a sync brought. */
     suspend fun revisions(): Map<String, Rev> = dao.observeLive().first().associate { it.id to Rev(it.name, it.serverRev) }
 
+    // ---------------------------------------------------------------- without a server
+
+    /**
+     * Updates the template workout [w] was started from, as the server does when it gets the workout; for when
+     * there is none. In the transaction that saves the workout. True when the template changed.
+     */
+    suspend fun carryOver(w: WorkoutEntity, entries: List<Entry>): Boolean = db.withTransaction {
+        val old = w.templateId?.let { dao.get(it) }?.takeUnless { it.deleted } ?: return@withTransaction false
+        val t = decode(old.body)
+        val update = TemplateUpdate.of(w.templateUpdate)
+        val lastDone = t.lastDone?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+        if (update == TemplateUpdate.None || lastDone != null && w.start < lastDone) return@withTransaction false
+        val blocks = TemplateCarryOver.apply(t, FinishLayout.ofStored(w.structure) ?: BlockInference.toTemplate(w.name, entries).blocks, update, w.swaps)
+        val done = Instant.ofEpochMilli(w.start).atOffset(ZoneOffset.UTC).toString()
+        if (blocks == null) {
+            if (!t.fixed) dao.upsert(old.copy(body = encode(t.copy(lastDone = done))))
+            return@withTransaction false
+        }
+        // The same workout again, edited: undoing goes back to before it.
+        val again = old.undo != null && old.carriedFrom == w.key && t.canUndo
+        dao.upsert(
+            old.copy(
+                body = encode(t.copy(blocks = blocks, lastDone = done, canUndo = true)),
+                undo = if (again) old.undo else old.body,
+                carriedFrom = w.key,
+                dirty = true,
+                updatedAt = clock.now(),
+                version = old.version + 1,
+            ),
+        )
+        outbox.enqueue(OutboxKind.PutTemplate, old.id, clock.now())
+        true
+    }
+
+    /** Takes back what a workout changed here ([carryOver]); false when there is nothing to take back here. */
+    suspend fun undoCarryOver(id: String): Boolean = db.withTransaction {
+        val old = dao.get(id)?.takeUnless { it.deleted } ?: return@withTransaction false
+        val before = old.undo
+        if (before == null || !decode(old.body).canUndo) return@withTransaction false
+        val t = decode(before).copy(canUndo = false)
+        dao.upsert(old.copy(name = t.name, body = encode(t), undo = null, carriedFrom = null, dirty = true, updatedAt = clock.now(), version = old.version + 1))
+        outbox.enqueue(OutboxKind.PutTemplate, id, clock.now())
+        true
+    }
+
+    /** Workout [w] is deleted: what it changed in its template is taken back, if nothing changed that since. */
+    suspend fun deletedWorkout(w: WorkoutEntity) {
+        val id = w.templateId ?: return
+        if (dao.get(id)?.carriedFrom == w.key) undoCarryOver(id)
+    }
+
+    /**
+     * The app stops using its server: it can't update the templates from the workouts that never reached it, so
+     * that is done here.
+     */
+    suspend fun carryOverWaiting() = db.withTransaction {
+        val waiting = outbox.all().filter { it.kind == OutboxKind.PutWorkout }.mapNotNull { db.workouts().get(it.key) }
+        for (w in waiting.filter { !it.carried && it.templateId != null }.sortedBy { it.start }) {
+            carryOver(w, db.workouts().entries(w.key).map { it.toEntry() })
+            db.workouts().setCarried(w.key)
+        }
+    }
+
     // ---------------------------------------------------------------- for the sync
 
     /** The local row, deleted or not. */
@@ -134,6 +208,6 @@ class TemplateRepo(private val db: AppDatabase, private val clock: Clock) {
 
         fun decode(body: String): Template = DomainJson.template.decodeFromString(Template.serializer(), body)
 
-        private fun TemplateEntity.item() = TemplateItem(id, decode(body), lastUsedAt, updatedAt, dirty)
+        private fun TemplateEntity.item() = TemplateItem(id, decode(body), lastUsedAt, updatedAt, dirty, undo != null)
     }
 }

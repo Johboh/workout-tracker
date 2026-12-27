@@ -50,6 +50,7 @@ import dev.johboh.workouttracker.data.repo.WorkoutSaver
 import dev.johboh.workouttracker.domain.time.FinishTimes
 import dev.johboh.workouttracker.ui.common.DateTimePickerDialog
 import dev.johboh.workouttracker.ui.common.Formats
+import kotlinx.coroutines.flow.first
 
 /** Start, end, name and comment, then Save. Back returns to the workout. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,7 +59,7 @@ fun FinishScreen(onBack: () -> Unit, onSaved: (key: String, live: Boolean) -> Un
     val context = LocalContext.current
     val vm: FinishViewModel = viewModel {
         val c = context.container
-        FinishViewModel(c.sessions, WorkoutSaver(c.database, c.sessions, c.clock), c.templates, c.syncScheduler, c.clock)
+        FinishViewModel(c.sessions, WorkoutSaver(c.database, c.sessions, c.clock, { c.settings.hasServer.first() }, c.syncEngine::templateUpdated), c.templates, c.syncScheduler, c.clock)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     var picking by remember { mutableStateOf<String?>(null) }

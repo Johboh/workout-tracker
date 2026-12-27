@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** Logged workouts from all sources, kept locally so history works offline. */
-class HistoryRepo(private val db: AppDatabase) {
+class HistoryRepo(private val db: AppDatabase, private val templates: TemplateRepo? = null) {
     private val dao = db.workouts()
 
     fun observeWorkouts(): Flow<List<WorkoutEntity>> = dao.observeAll()
@@ -95,6 +95,7 @@ class HistoryRepo(private val db: AppDatabase) {
         val w = dao.get(key) ?: return@withTransaction false
         if (w.clientId == null) return@withTransaction false
         dao.delete(listOf(key))
+        templates?.deletedWorkout(w)
         db.outbox().enqueue(dev.johboh.workouttracker.data.db.OutboxKind.DeleteWorkout, key, now)
         true
     }
@@ -144,7 +145,7 @@ class HistoryRepo(private val db: AppDatabase) {
             val es = byStart[s.start] ?: continue
             // Keep the stored blocks only while they still describe these entries.
             val structure = local?.structure?.takeIf { dao.entries(key).map(EntryEntity::toEntry) == es }
-            dao.put(entity(key, source, s.clientId, s, es, structure).copy(templateUpdate = local?.templateUpdate), rows(key, es))
+            dao.put(entity(key, source, s.clientId, s, es, structure).copy(templateUpdate = local?.templateUpdate, carried = local?.carried == true), rows(key, es))
             if (source == WorkoutSource.App) appCount++ else importedCount++
         }
 

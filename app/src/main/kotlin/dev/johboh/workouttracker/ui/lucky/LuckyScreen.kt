@@ -102,7 +102,6 @@ fun LuckyScreen(onBack: () -> Unit, onInfo: (String) -> Unit, onSaved: (String) 
     val blocks by produceState<List<SBlock>?>(null, w) {
         value = w?.let { SessionFactory.fromTemplate(it.template(), null, "preview", 0, 0.0, c.exercises.lookup()).blocks }
     }
-    val base by produceState<String?>(null) { value = c.settings.serverUrl.first() }
 
     Scaffold(
         topBar = {
@@ -170,10 +169,10 @@ fun LuckyScreen(onBack: () -> Unit, onInfo: (String) -> Unit, onSaved: (String) 
                 if (!busy) OutlinedButton(onClick = lucky::retry, modifier = Modifier.testTag("lucky_retry")) { Text("Try again") }
             }
             if (w != null) Workout(w, blocks, state.working, onInfo, lucky)
-            val body = w?.body
-            if (body != null && base != null) {
+            val muscles = w?.muscles
+            if (muscles != null) {
                 Text("Muscles this works", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
-                BodyFigureImage(base + body, "Muscles this works", Modifier.fillMaxWidth().widthIn(max = 420.dp).testTag("lucky_body"))
+                BodyFigureImage(muscles.primary, muscles.secondary, Muscles.STRENGTH, "Muscles this works", Modifier.fillMaxWidth().widthIn(max = 420.dp).testTag("lucky_body"))
                 MuscleLegend(Muscles.STRENGTH)
             }
         }

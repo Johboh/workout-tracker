@@ -51,8 +51,6 @@ data class LuckyPickDto(
 data class LuckyMusclesDto(
     val primary: List<String> = emptyList(),
     val secondary: List<String> = emptyList(),
-    /** A /body.svg path for all the picks, without the theme. */
-    val body: String? = null,
 )
 
 /** What POST /lucky is asked; empty lists and nulls are left out. */
@@ -91,8 +89,8 @@ data class LuckyWorkout(
     val note: String?,
     val row: LuckyRow?,
     val picks: List<LuckyPick>,
-    /** A /body.svg path for all the picks. */
-    val body: String?,
+    /** Of all the picks. */
+    val muscles: LuckyMusclesDto?,
     val short: String?,
 ) {
     val names: List<String> get() = picks.map { it.exercise }
@@ -141,7 +139,7 @@ object Lucky {
                 else -> "Only ${picks.size} of $count exercises fit what you asked for."
             }
         }
-        return LuckyWorkout(dto.note, row, picks, dto.muscles?.body, short)
+        return LuckyWorkout(dto.note, row, picks, dto.muscles, short)
     }
 
     /**

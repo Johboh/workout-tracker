@@ -109,6 +109,12 @@ abstract class WorkoutDao {
     @Insert
     protected abstract suspend fun insertEntries(list: List<EntryEntity>)
 
+    @Query("UPDATE workout SET carried = 1 WHERE `key` = :key")
+    abstract suspend fun setCarried(key: String)
+
+    @Query("SELECT COUNT(*) FROM workout WHERE template_id = :templateId AND start > :start")
+    abstract suspend fun laterFrom(templateId: String, start: Long): Int
+
     /** Writes a workout and replaces its entries. */
     @Transaction
     open suspend fun put(w: WorkoutEntity, entries: List<EntryEntity>) {

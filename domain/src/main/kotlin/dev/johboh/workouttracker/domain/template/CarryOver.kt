@@ -1,5 +1,6 @@
 package dev.johboh.workouttracker.domain.template
 
+import dev.johboh.workouttracker.domain.format.DomainJson
 import dev.johboh.workouttracker.domain.session.Swaps
 import dev.johboh.workouttracker.domain.model.BlockType
 import dev.johboh.workouttracker.domain.model.Entry
@@ -90,6 +91,11 @@ object FinishLayout {
 
     /** The layout: done sets with their logged values, skipped ones with the values shown. */
     fun of(s: Session): List<TBlock> = TemplateFactory.blocks(trim(s), done = true)
+
+    /** The layout of a stored session (JSON); null if there is none. */
+    fun ofStored(structure: String?): List<TBlock>? = structure?.let {
+        runCatching { DomainJson.local.decodeFromString(Session.serializer(), it) }.getOrNull()
+    }?.let(::of)?.takeIf { it.isNotEmpty() }
 }
 
 /**

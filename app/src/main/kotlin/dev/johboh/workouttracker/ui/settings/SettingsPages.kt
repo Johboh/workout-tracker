@@ -279,7 +279,7 @@ private fun AppPage() {
             Modifier.testTag("licence_app"),
         )
         SettingsNote(
-            "Body figures: react-muscle-highlighter, MIT License, Copyright (c) 2024 My Muscle Contributors. Drawn by the server.",
+            "Body figures: react-muscle-highlighter, MIT License, Copyright (c) 2024 My Muscle Contributors.",
             Modifier.testTag("licence_body_figures"),
         )
     }

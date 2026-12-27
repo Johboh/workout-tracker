@@ -28,6 +28,10 @@ import kotlinx.coroutines.flow.map
  */
 class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
     private val dao = db.exercises()
+    private val changes = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Another number whenever the exercises have changed: for what is worked out from them and kept. */
+    fun version(): Int = changes.get()
 
     fun observeLibrary(): Flow<List<ExerciseEntity>> = dao.observeAll()
 
@@ -48,6 +52,7 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
     suspend fun refreshOne(dto: ExerciseDto) {
         if (dao.get(dto.name) == null) return
         dao.update(entity(dto))
+        changes.incrementAndGet()
     }
 
     /** The exercise as one path segment: its id from the library, else its name. */
@@ -148,6 +153,7 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
     }
 
     private suspend fun dropKnown(list: List<ExerciseDto>) {
+        changes.incrementAndGet()
         val known = list.filter { Field.parseColumns(it.columns) != null }.map { it.name }
         if (known.isNotEmpty()) dao.deleteOverrides(known)
     }

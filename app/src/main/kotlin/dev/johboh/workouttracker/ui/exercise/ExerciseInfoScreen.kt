@@ -128,7 +128,7 @@ fun ExerciseInfoScreen(
                 Text("Muscles", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
             }
             if (drawn) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ExerciseFigure(i.baseUrl, e.name, e.exerciseId, primary, d.secondaryMuscles) }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ExerciseFigure(e.name, if (e.type == Muscles.CARDIO) Muscles.CARDIO else Muscles.STRENGTH, primary, d.secondaryMuscles) }
             }
             if (primary.isNotEmpty()) Labeled("Primary", primary.joinToString(", "))
             if (d.secondaryMuscles.isNotEmpty()) Labeled("Secondary", d.secondaryMuscles.joinToString(", "))

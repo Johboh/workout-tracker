@@ -1,5 +1,6 @@
 package dev.johboh.workouttracker.ui.settings
 
+import dev.johboh.workouttracker.data.repo.TemplateRepo
 import kotlinx.coroutines.flow.map
 import dev.johboh.workouttracker.alerts.Chime
 import androidx.lifecycle.ViewModel
@@ -48,6 +49,7 @@ class SettingsViewModel(
     engine: SyncEngine,
     private val scheduler: SyncScheduler,
     outbox: OutboxDao,
+    private val templates: TemplateRepo,
     private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
     private val _state = MutableStateFlow(SettingsState())
@@ -122,6 +124,7 @@ class SettingsViewModel(
     fun leaveServer() {
         viewModelScope.launch {
             settings.clearServerUrl()
+            templates.carryOverWaiting()
             discardEdits()
             _messages.send("The app no longer uses a server")
         }

@@ -1,5 +1,6 @@
 package dev.johboh.workouttracker.ui.muscles
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -23,30 +24,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import dev.johboh.workouttracker.container
 import dev.johboh.workouttracker.data.muscles.BodyFigure
-import dev.johboh.workouttracker.data.muscles.MusclesRepo
 import dev.johboh.workouttracker.data.muscles.MusclesView
 import dev.johboh.workouttracker.domain.stats.Muscles
 import dev.johboh.workouttracker.ui.common.Values
 import kotlinx.coroutines.CancellationException
 
-/** The figures' own colours (the server draws them; these are for the legend next to them). */
+/** The colours of worked muscles, in the figures and the legend next to them. */
 object MuscleColors {
     fun primary(kind: String, dark: Boolean): Color = when {
         kind == Muscles.CARDIO && dark -> Color(0xFF5AA2F2)
@@ -63,21 +68,41 @@ object MuscleColors {
     }
 }
 
-/**
- * A body figure from the server (front and back, square). The theme follows the system's dark
- * mode, so it reloads when that changes. Cached like the other images.
- */
+/** The rest of the figure's colours. */
+private class FigureColors(val body: Color, val outline: Color, val muscle: Color, val other: Color)
+
+private val LIGHT = FigureColors(Color(0xFFDAE5E3), Color(0xFF6F7978), Color(0xFFBEC9C7), Color(0xFFA9B4B2))
+private val DARK = FigureColors(Color(0xFF2F3635), Color(0xFF899392), Color(0xFF4A5352), Color(0xFF3A4241))
+
+/** A body, front and back (square): the [primary] muscles strong, the [secondary] ones light. Drawn as on the web page. */
 @Composable
-fun BodyFigureImage(url: String, description: String, modifier: Modifier = Modifier) {
+fun BodyFigureImage(primary: List<String>, secondary: List<String>, kind: String, description: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
-    AsyncImage(
-        model = MusclesRepo.themed(url, dark),
-        imageLoader = context.container.media.images,
-        contentDescription = description,
-        contentScale = ContentScale.Fit,
-        modifier = modifier.aspectRatio(1f),
-    )
+    val shapes by produceState(BodyShapes.ready) { value = BodyShapes.load(context) }
+    val levels = remember(primary, secondary) { BodyShapes.levels(primary, secondary) }
+    val colors = if (dark) DARK else LIGHT
+    Canvas(modifier.aspectRatio(1f).semantics { contentDescription = description; role = Role.Image }) {
+        val s = shapes ?: return@Canvas
+        val fit = minOf(size.width / s.width, size.height / s.height)
+        withTransform({
+            translate((size.width - s.width * fit) / 2, (size.height - s.height * fit) / 2)
+            scale(fit, fit, Offset.Zero)
+        }) {
+            s.views.forEach { (name, view) ->
+                drawPath(view.outline, colors.body)
+                drawPath(view.outline, colors.outline, style = Stroke(3f))
+                view.regions.forEach { (region, paths) ->
+                    val color = when (levels[name to region]) {
+                        true -> MuscleColors.primary(kind, dark)
+                        false -> MuscleColors.secondary(kind, dark)
+                        null -> if (region in BodyShapes.NOT_MUSCLE) colors.other else colors.muscle
+                    }
+                    paths.forEach { drawPath(it, color) }
+                }
+            }
+        }
+    }
 }
 
 /** Strong colour = [strong], light colour = [light]. */
@@ -185,7 +210,7 @@ private fun FigureColumn(f: BodyFigure, single: Boolean, modifier: Modifier) {
     Column(modifier.widthIn(max = 300.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MuscleColors.primary(f.kind, isSystemInDarkTheme()))
         BodyFigureImage(
-            f.url,
+            f.primary, f.secondary, f.kind,
             "$label: ${f.primary.joinToString(", ")}",
             Modifier.fillMaxWidth().then(if (single) Modifier.widthIn(max = 280.dp) else Modifier).testTag("figure_${f.kind}"),
         )
@@ -233,11 +258,8 @@ private fun Tile(label: String, value: String, modifier: Modifier) {
     }
 }
 
-/**
- * One exercise's figure, for its info page; mobility exercises have none. Its [primary] and
- * [secondary] muscles version the URL, so the figure is cached until they are edited on the web page.
- */
+/** One exercise's figure, for its info page; mobility exercises have none. */
 @Composable
-fun ExerciseFigure(baseUrl: String, name: String, id: String?, primary: List<String>, secondary: List<String>, width: Dp = 280.dp, modifier: Modifier = Modifier) {
-    BodyFigureImage(MusclesRepo.exerciseUrl(baseUrl, id?.takeIf { it.isNotBlank() } ?: name, primary, secondary), "Muscles $name works", modifier.widthIn(max = width).fillMaxWidth().testTag("exercise_figure"))
+fun ExerciseFigure(name: String, kind: String, primary: List<String>, secondary: List<String>, width: Dp = 280.dp, modifier: Modifier = Modifier) {
+    BodyFigureImage(primary, secondary, kind, "Muscles $name works", modifier.widthIn(max = width).fillMaxWidth().testTag("exercise_figure"))
 }

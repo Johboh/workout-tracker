@@ -71,7 +71,7 @@ fun ReadinessCard(r: ReadinessView, modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 BodyFigureImage(
-                    r.figure.url,
+                    r.figure.primary, r.figure.secondary, r.figure.kind,
                     "Recovering: ${v.recovering.joinToString(", ").ifEmpty { "nothing" }}",
                     Modifier.widthIn(max = 260.dp).fillMaxWidth().align(Alignment.CenterHorizontally).testTag("readiness_figure"),
                 )

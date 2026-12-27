@@ -72,13 +72,13 @@ class AppContainer(context: Context) {
         exercises.observeHowLogged().stateIn(appScope, SharingStarted.Eagerly, emptyMap())
     }
 
-    val history: HistoryRepo by lazy { HistoryRepo(database) }
+    val history: HistoryRepo by lazy { HistoryRepo(database, templates) }
 
     val templates: TemplateRepo by lazy { TemplateRepo(database, clock) }
 
     val lastTime: LastTimeRepo by lazy { LastTimeRepo(api, history) }
 
-    val muscles: MusclesRepo by lazy { MusclesRepo(api, exercises, baseUrl = { settings.serverUrl.first() }) }
+    val muscles: MusclesRepo by lazy { MusclesRepo(exercises) }
 
     val chat: ChatRepo by lazy { ChatRepo(api, ChatClient(baseUrl = { settings.serverUrl.first() })) }
 

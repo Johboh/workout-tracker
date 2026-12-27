@@ -23,6 +23,7 @@ import dev.johboh.workouttracker.domain.format.DomainJson
 import dev.johboh.workouttracker.domain.model.Session
 import dev.johboh.workouttracker.domain.model.TBlock
 import dev.johboh.workouttracker.domain.template.FinishLayout
+import dev.johboh.workouttracker.domain.template.TemplateUpdate
 import dev.johboh.workouttracker.domain.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,6 +105,9 @@ class SyncEngine(
      * saving offers "Undo update" when the template was updated.
      */
     private val _carryOvers = MutableStateFlow<Map<String, TemplateCarryOverDto>>(emptyMap())
+
+    /** The phone itself updated template [id] from workout [key]. */
+    fun templateUpdated(key: String, id: String) = _carryOvers.update { it + (key to TemplateCarryOverDto(id = id, updated = true)) }
 
     fun carryOver(key: String): Flow<TemplateCarryOverDto?> = _carryOvers.map { it[key] }
 
@@ -237,11 +241,12 @@ class SyncEngine(
             if (entries.isEmpty()) return PushOutcome.Blocked("The workout has no sets")
             // The server carries the values over into the template; the template pull
             // below picks the change up in this same run.
-            val layout = if (w.templateId == null) null else layout(w.structure)
-            var r = api.call { putWorkout(key, ApiClient.workoutBody(entries, w.templateId, w.templateUpdate, w.swaps, layout)) }
+            val layout = if (w.templateId == null) null else FinishLayout.ofStored(w.structure)
+            val update = if (w.carried) TemplateUpdate.None.api else w.templateUpdate
+            var r = api.call { putWorkout(key, ApiClient.workoutBody(entries, w.templateId, update, w.swaps, layout)) }
             if (r is ApiResult.HttpError && r.code == 422 && layout != null) {
                 // The layout only helps the carry-over: never let it keep the workout from the server.
-                r = api.call { putWorkout(key, ApiClient.workoutBody(entries, w.templateId, w.templateUpdate, w.swaps)) }
+                r = api.call { putWorkout(key, ApiClient.workoutBody(entries, w.templateId, update, w.swaps)) }
             }
             when (r) {
                 is ApiResult.Ok -> {
@@ -266,11 +271,6 @@ class SyncEngine(
         return PushOutcome.Blocked("Another workout starts at the same time")
     }
 
-    /** The layout of a stored session ([FinishLayout]); null if there is none. */
-    private fun layout(structure: String?): List<TBlock>? = structure?.let {
-        runCatching { DomainJson.local.decodeFromString(Session.serializer(), it) }.getOrNull()
-    }?.let(FinishLayout::of)?.takeIf { it.isNotEmpty() }
-
     sealed interface UndoResult {
         data object Undone : UndoResult
         /** 409: nothing to undo, or the template changed since. */
@@ -281,9 +281,14 @@ class SyncEngine(
 
     /**
      * Takes back the last carry-over into template [id] (POST /templates/{id}/undo), then syncs so
-     * the restored template arrives through since_rev like any other change.
+     * the restored template arrives through since_rev like any other change. One the phone made it takes back itself.
      */
     suspend fun undoTemplate(id: String): UndoResult {
+        if (templates.undoCarryOver(id)) {
+            run()
+            return UndoResult.Undone
+        }
+        if (!hasServer()) return UndoResult.Nothing
         val result = when (val r = api.call { undoTemplate(id) }) {
             is ApiResult.Ok -> UndoResult.Undone
             is ApiResult.Offline -> return UndoResult.Offline

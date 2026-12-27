@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.johboh.workouttracker.data.lucky.Lucky
-import dev.johboh.workouttracker.data.muscles.MusclesRepo
 import dev.johboh.workouttracker.data.swap.SwapOptionDto
 import dev.johboh.workouttracker.data.swap.SwapSuggestions
 import dev.johboh.workouttracker.domain.stats.Muscles
@@ -49,7 +48,6 @@ import dev.johboh.workouttracker.ui.muscles.BodyFigureImage
 @Composable
 fun SwapSheet(
     state: SwapState,
-    baseUrl: String?,
     onPick: (SwapOptionDto) -> Unit,
     onShowOthers: () -> Unit,
     onRetry: () -> Unit,
@@ -69,7 +67,7 @@ fun SwapSheet(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            state.options.forEachIndexed { i, o -> Option(o, i, baseUrl, onPick, onInfo) }
+            state.options.forEachIndexed { i, o -> Option(o, i, onPick, onInfo) }
             state.short?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.testTag("swap_short"))
             }
@@ -89,7 +87,7 @@ fun SwapSheet(
 /** One suggestion: name (opens its page: video, figure, instructions), why, how its sets were set, the sets, and its muscles. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Option(o: SwapOptionDto, index: Int, baseUrl: String?, onPick: (SwapOptionDto) -> Unit, onInfo: (String) -> Unit) {
+private fun Option(o: SwapOptionDto, index: Int, onPick: (SwapOptionDto) -> Unit, onInfo: (String) -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth().testTag("swap_option_$index"),
@@ -115,9 +113,9 @@ private fun Option(o: SwapOptionDto, index: Int, baseUrl: String?, onPick: (Swap
                     }
                     Text(SwapSuggestions.setsSummary(o.sets), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("swap_option_${index}_sets"))
                 }
-                if (baseUrl != null && (o.primaryMuscles.isNotEmpty() || o.secondaryMuscles.isNotEmpty())) {
+                if (o.primaryMuscles.isNotEmpty() || o.secondaryMuscles.isNotEmpty()) {
                     BodyFigureImage(
-                        MusclesRepo.figureUrl(baseUrl, o.primaryMuscles, o.secondaryMuscles, Muscles.STRENGTH),
+                        o.primaryMuscles, o.secondaryMuscles, Muscles.STRENGTH,
                         "Muscles ${o.exercise} works",
                         Modifier.width(112.dp),
                     )

@@ -131,6 +131,8 @@ data class WorkoutEntity(
     @ColumnInfo(name = "template_update") val templateUpdate: String? = null,
     /** From v6: exercises done instead of the template's (Swap exercise), as uploaded or pulled. */
     @ColumnInfo(defaultValue = "[]") val swaps: List<Swap> = emptyList(),
+    /** From v13: the phone has updated the template from it, so the server must not do it as well. */
+    @ColumnInfo(defaultValue = "0") val carried: Boolean = false,
 ) {
     companion object {
         fun importedKey(start: Long) = "imported:$start"
@@ -241,6 +243,9 @@ data class TemplateEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     /** Counts local saves, so a push only clears `dirty` if nothing changed meanwhile. */
     val version: Int,
+    /** From v13: the body before a workout updated it on the phone, for "Undo", and the key of that workout. */
+    val undo: String? = null,
+    @ColumnInfo(name = "carried_from") val carriedFrom: String? = null,
 )
 
 /** What an outbox item asks the server to do. Items of one family and key replace each other. */

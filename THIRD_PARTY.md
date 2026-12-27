@@ -25,8 +25,8 @@ AndroidX also contains [Protocol Buffers](https://protobuf.dev), under the
 contains annotations of the [Checker Framework](https://checkerframework.org), under the MIT licence, © the
 Checker Framework developers.
 
-## Shown by the app
+## The drawings of the body
 
-The drawings of the body come from the server, which has them from
+`app/src/main/assets/body_shapes.json` has the shapes of
 [react-muscle-highlighter](https://www.npmjs.com/package/react-muscle-highlighter) (MIT, © 2024 My Muscle
 Contributors).

@@ -192,13 +192,8 @@ fun HistoryDetailScreen(
                 )
             }
             TemplateBlocks(dev.johboh.workouttracker.domain.session.Swaps.restore(l.session, w.swaps), onExercise, l.records)
-            MusclesWorked(key = w.syncState to l, modifier = Modifier.padding(top = 16.dp)) {
-                c.muscles.forWorkout(
-                    key = w.clientId ?: w.start.toString(),
-                    // An imported workout edited here is not on the server either until it uploads.
-                    onServer = w.syncState == SyncState.Uploaded,
-                    entries = l.entries,
-                )
+            MusclesWorked(key = l, modifier = Modifier.padding(top = 16.dp)) {
+                c.muscles.forWorkout(workoutKey, l.entries)
             }
         }
     }

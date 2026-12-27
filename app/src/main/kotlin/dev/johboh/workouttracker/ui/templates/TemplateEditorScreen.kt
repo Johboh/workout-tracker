@@ -95,7 +95,6 @@ fun TemplateEditorScreen(
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val swapState by vm.swap.state.collectAsStateWithLifecycle()
-    val baseUrl by produceState<String?>(null) { value = context.container.settings.serverUrl.first() }
     val snackbar = remember { SnackbarHostState() }
     var confirmDiscard by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
@@ -265,7 +264,6 @@ fun TemplateEditorScreen(
     swapState?.let { st ->
         SwapSheet(
             state = st,
-            baseUrl = baseUrl,
             onPick = vm::swapTo,
             onShowOthers = vm.swap::showOthers,
             onRetry = vm.swap::retry,

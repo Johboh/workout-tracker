@@ -24,6 +24,10 @@ class WorkoutSaver(
     private val db: AppDatabase,
     private val sessions: SessionRepo,
     private val clock: Clock,
+    /** Without a server the phone updates the template. */
+    private val hasServer: suspend () -> Boolean = { true },
+    /** The phone updated a template: the keys of the workout and the template. */
+    private val onTemplateUpdated: (String, String) -> Unit = { _, _ -> },
     /** For tests: runs inside the transaction after the writes, to inject a failure. */
     private val beforeCommit: suspend () -> Unit = {},
 ) {
@@ -55,8 +59,9 @@ class WorkoutSaver(
         val update = templateUpdate ?: TemplateUpdate.of(before?.templateUpdate)
         val structure = s.copy(name = info.name, comment = info.comment, startedAt = info.start, rest = null)
         val logged = entries.map { it.exercise }.toSet()
-        db.workouts().put(
-            WorkoutEntity(
+        val server = hasServer()
+        val templateId = s.templateId ?: before?.templateId
+        val w = WorkoutEntity(
                 key = key,
                 // An edited imported workout stays imported (Health Connect leaves those out).
                 source = before?.source ?: WorkoutSource.App,
@@ -69,12 +74,14 @@ class WorkoutSaver(
                 setCount = entries.size,
                 exercises = entries.map { it.exercise }.distinct(),
                 structure = DomainJson.local.encodeToString(Session.serializer(), structure),
-                templateId = s.templateId ?: before?.templateId,
-                templateUpdate = update.api.takeIf { s.templateId != null || before?.templateId != null },
+                templateId = templateId,
+                templateUpdate = update.api.takeIf { templateId != null },
                 swaps = Swaps.of(s).filter { it.to in logged },
-            ),
-            entries.mapIndexed { i, e -> EntryEntity.of(key, i, e) },
-        )
+                // The server never heard of the updates made here: it would let an older workout win.
+                carried = templateId != null && (!server || before?.carried == true && db.workouts().laterFrom(templateId, info.start) > 0),
+            )
+        db.workouts().put(w, entries.mapIndexed { i, e -> EntryEntity.of(key, i, e) })
+        if (!server && templateId != null && TemplateRepo(db, clock).carryOver(w, entries)) onTemplateUpdated(key, templateId)
         db.outbox().enqueue(OutboxKind.PutWorkout, key, clock.now())
         beforeCommit()
         return Result.Saved(key)

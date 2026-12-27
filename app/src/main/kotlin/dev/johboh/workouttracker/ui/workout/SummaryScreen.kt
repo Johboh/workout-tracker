@@ -175,9 +175,8 @@ fun SummaryScreen(workoutKey: String, celebrate: Boolean = false, onDone: () -> 
                 Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("summary_sync"))
             }
-            // Fetched again once the upload lands: then the server draws it.
-            MusclesWorked(key = w.syncState, modifier = Modifier.padding(top = 8.dp)) {
-                c.muscles.forWorkout(w.clientId ?: w.start.toString(), w.syncState == SyncState.Uploaded, c.history.entries(workoutKey))
+            MusclesWorked(key = workoutKey, modifier = Modifier.padding(top = 8.dp)) {
+                c.muscles.forWorkout(workoutKey, c.history.entries(workoutKey))
             }
         }
     }

@@ -184,7 +184,7 @@ class LuckyControllerTest {
         assertEquals("Last time 21:10 at 5 km", w.row!!.block.exercises.single().sets.single().comment)
         assertEquals(Lucky.DONE_BEFORE, w.picks.single().familiar)
         assertEquals("Heavier", w.picks.single().plan)
-        assertEquals("/body.svg?primary=Biceps&kind=strength", w.body)
+        assertEquals(listOf("Biceps"), w.muscles!!.primary)
         assertEquals("Only 1 fits", w.short)
         // Save as my workout: a normal template, valid for PUT /templates.
         val saved = w.template(name = "I feel lucky 12 Dec", fixed = false)
