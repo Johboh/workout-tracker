@@ -1,13 +1,15 @@
 # Workout Tracker
 
-An Android app for logging strength and conditioning workouts. It works without a connection, and syncs
-with a server of your own: there is no account and no cloud.
+An Android app for logging strength and conditioning workouts. Everything is on your phone: there is no account and
+no cloud. If you like, it syncs with a server of your own.
 
 - Log sets, circuits and EMOMs, with rest timers, a plate calculator, records and suggested weights.
 - Plan workouts, and take the numbers from last time along to the next.
 - See your history, statistics and the muscles you worked.
 - Fill in sets from a Concept2 RowErg, SkiErg or BikeErg over Bluetooth, and share workouts with Health Connect.
 - A home-screen widget with what is up next.
+- More than 700 exercises with instructions, and your own.
+- Import and export your workouts as a CSV file.
 
 <p>
   <img src="screenshots/home.png" width="19%" alt="The workouts, with the one that is up next">
@@ -19,15 +21,11 @@ with a server of your own: there is no account and no cloud.
 
 ## Install
 
-You need Android 8 or later, and a [Workout Tracker server](https://github.com/Johboh/workout-tracker-backend)
-on a computer of your own. The exercises and their instructions come from it.
+You need Android 8 or later.
 
 1. Download the APK of the [latest release](https://github.com/Johboh/workout-tracker/releases/latest) on the
    phone and open it. Android asks once if your browser may install apps.
-2. In the app, open Settings, Server and sync, and enter the address of your server, such as
-   `https://workouts.example.com`. It has to be `https://`:
-   [how to get such an address](https://github.com/Johboh/workout-tracker-backend#an-address-for-the-app).
-   If the server is on your home network, Android 17 asks if the app may reach devices there. Allow it.
+2. Open the app and start: it works without anything else.
 
 The app looks for a newer version when you open it, and can install it itself (Android 9 or later). A setting
 turns the check off. The app makes sure that the download is complete, newer, and signed with the same key as
@@ -37,12 +35,33 @@ To try new changes before they are released, choose Settings, About and updates,
 betas and the releases, whichever is newest. Android can't go back to an older version: if you choose
 "GitHub, stable" again, you keep the beta until the next release.
 
-The settings are part of Android's own backup, and move along to a new phone. The workouts and templates then come
-from your server.
+The settings, the workouts and your exercises are part of Android's own backup, and move along to a new phone. With a
+server only the settings are: the rest comes from the server.
+
+### With a server
+
+A [Workout Tracker server](https://github.com/Johboh/workout-tracker-backend) on a computer of your own adds a copy of
+your workouts, a web page to see and edit them, exercise videos, suggestions of what to train, and a chat about your
+training. You can connect it at any time: what is on the phone is sent to it.
+
+In the app, open Settings, Server and sync, and enter the address of your server, such as
+`https://workouts.example.com`. It has to be `https://`:
+[how to get such an address](https://github.com/Johboh/workout-tracker-backend#an-address-for-the-app).
+If the server is on your home network, Android 17 asks if the app may reach devices there. Allow it.
 
 > [!NOTE]
 > The phone has to be able to reach the server, wherever it runs. The server has no login: whoever can reach
 > it can read and change everything. Read [its README](https://github.com/Johboh/workout-tracker-backend#readme) first.
+
+### What the app connects to
+
+- GitHub, for newer versions of the app when you open it (a setting turns that off), and without a server for newer
+  exercises, about once a week. GitHub sees your IP address, as with any web page, and nothing about you or your
+  workouts.
+- Your server, if you have one.
+- YouTube, when you tap a link to a video.
+
+Nothing else is sent anywhere.
 
 ## Build and test
 
@@ -51,6 +70,9 @@ Use JDK 21, or the one that comes with Android Studio:
 ```sh
 ./gradlew :domain:test :app:testDebugUnitTest :app:assembleDebug
 ```
+
+The exercises come from [the server's repository](https://github.com/Johboh/workout-tracker-backend/tree/main/library).
+The build downloads the version that is named in `gradle/exercises.properties` and checks it.
 
 On Linux with Docker, nothing else has to be installed. This runs any Gradle command in a container, with the
 Android SDK in `~/.android-build`:

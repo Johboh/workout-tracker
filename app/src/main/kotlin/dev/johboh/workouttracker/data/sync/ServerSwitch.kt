@@ -53,7 +53,10 @@ class ServerSwitch(
             is ApiResult.Ok -> r.value
             else -> return Found.Unusable("The server answers, but not with its workouts. Try again.")
         }
-        val here = db.workouts().all().count { it.key !in there.keys() }
+        val keys = there.keys()
+        val starts = there.workouts.mapTo(HashSet()) { it.start }
+        // One that starts at the same millisecond is the same one: both have it from the same file.
+        val here = db.workouts().all().count { it.key !in keys && it.start !in starts }
         return if (there.workouts.isEmpty() || here == 0) Found.Fine else Found.Others(there.workouts.size, here)
     }
 
