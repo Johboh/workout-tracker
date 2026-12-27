@@ -88,6 +88,8 @@ class SyncEngine(
     private val settings: SettingsStore,
     private val renames: ExerciseRenames,
     private val clock: Clock,
+    /** Without one there is nothing to sync, and that is no error. */
+    private val hasServer: suspend () -> Boolean = { true },
 ) {
     private val outbox = db.outbox()
     private val workouts = db.workouts()
@@ -125,6 +127,7 @@ class SyncEngine(
      * ("Sync now").
      */
     suspend fun run(forceHistory: Boolean = false): SyncResult = mutex.withLock {
+        if (!hasServer()) return@withLock SyncResult.Ok
         _running.value = true
         try {
             val result = steps(forceHistory)

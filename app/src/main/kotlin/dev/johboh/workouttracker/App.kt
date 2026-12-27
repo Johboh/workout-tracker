@@ -25,6 +25,8 @@ class App : Application(), Configuration.Provider {
         container.syncScheduler.schedulePeriodic()
         container.notifications.createChannel()
         container.alerts.start()
+        // The exercises are there from the first start, with or without a server, and follow a removed one.
+        container.appScope.launch { container.settings.hasServer.collect { container.library.start() } }
         // The ongoing notification follows the session row, and is redrawn when its countdown ends.
         container.appScope.launch {
             container.sessions.session.collectLatest { s ->
@@ -57,6 +59,7 @@ class App : Application(), Configuration.Provider {
             override fun onStart(owner: LifecycleOwner) {
                 container.alerts.setForeground(true)
                 container.syncScheduler.onForeground()
+                container.appScope.launch { container.library.lookSometimes() }
                 container.appScope.launch { container.healthReads.run() }
             }
 

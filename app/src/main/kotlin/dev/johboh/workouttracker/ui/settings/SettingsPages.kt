@@ -41,9 +41,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.johboh.workouttracker.alerts.Chime
 import dev.johboh.workouttracker.container
+import dev.johboh.workouttracker.data.library.LocalLibrary
 import dev.johboh.workouttracker.data.sync.SyncResult
 import dev.johboh.workouttracker.data.update.GitHubReleases
+import dev.johboh.workouttracker.ui.common.Formats
 import dev.johboh.workouttracker.ui.common.Values
+import dev.johboh.workouttracker.ui.common.hasServer
 import dev.johboh.workouttracker.ui.transfer.TransferPage
 import dev.johboh.workouttracker.ui.update.UpdatesGroup
 import kotlinx.coroutines.Job
@@ -173,7 +176,9 @@ private fun ServerPage(vm: SettingsViewModel, onOpenSyncStatus: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val data by vm.data.collectAsStateWithLifecycle()
     val withLocalNetwork = rememberWithLocalNetwork()
-    SettingsGroup("Sync") {
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val connected = state.savedUrl.isNotEmpty()
+    if (connected) SettingsGroup("Sync") {
         (data.sync.lastResult as? SyncResult.Failed)?.let { SettingsNote("The last sync failed: ${it.message}", error = true) }
         if (data.sync.lastResult == SyncResult.Offline) {
             SettingsNote("The server was not reached on the last try. Your changes wait here until it can be.")
@@ -195,6 +200,13 @@ private fun ServerPage(vm: SettingsViewModel, onOpenSyncStatus: () -> Unit) {
         SettingsNote("${data.workouts} workouts in the history", Modifier.testTag("workout_count"))
     }
     SettingsGroup("Server") {
+        if (!connected) {
+            SettingsNote(
+                "The app works without a server. Your own Workout Tracker server adds a copy of your workouts, a web page to see and edit them, " +
+                    "exercise videos, suggestions of what to train, and a chat about your training.",
+                Modifier.testTag("server_why"),
+            )
+        }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             OutlinedTextField(
                 value = state.urlInput,
@@ -212,8 +224,28 @@ private fun ServerPage(vm: SettingsViewModel, onOpenSyncStatus: () -> Unit) {
                     enabled = state.urlInput.trim() != state.savedUrl,
                     modifier = Modifier.testTag("save_server_url"),
                 ) { Text("Save") }
+                if (connected) TextButton(onClick = { leaving = true }, modifier = Modifier.testTag("leave_server")) { Text("Stop using the server") }
             }
         }
+        if (!connected) WebLink("How to set up a server", GitHubReleases.SERVER_PROJECT, "server_setup")
+    }
+    if (leaving) {
+        AlertDialog(
+            onDismissRequest = { leaving = false },
+            title = { Text("Stop using the server?") },
+            text = {
+                Text(
+                    "Your workouts, history and exercises stay on this phone, and nothing is deleted on the server. " +
+                        when (data.waiting) {
+                            0 -> ""
+                            1 -> "One change has not been sent to it yet. "
+                            else -> "${data.waiting} changes have not been sent to it yet. "
+                        } + "You can connect to it again later.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { leaving = false; vm.leaveServer() }, modifier = Modifier.testTag("confirm_leave_server")) { Text("Stop using it") } },
+            dismissButton = { TextButton(onClick = { leaving = false }) { Text("Cancel") } },
+        )
     }
 }
 
@@ -235,6 +267,7 @@ private fun AppPage() {
         checkOnOpen,
         onCheckOnOpen = { on -> scope.launch { container.settings.setUpdateCheck(on) } },
     )
+    if (!hasServer()) ExercisesGroup(container.library)
     SettingsGroup("On GitHub") {
         WebLink("Workout Tracker app", GitHubReleases.PROJECT, "github_app")
         WebLink("Workout Tracker server", GitHubReleases.SERVER_PROJECT, "github_server")
@@ -250,6 +283,46 @@ private fun AppPage() {
             Modifier.testTag("licence_body_figures"),
         )
     }
+}
+
+/** Newer exercises, for the app without a server: with one they come from there. */
+@Composable
+private fun ExercisesGroup(library: LocalLibrary) {
+    val container = LocalContext.current.container
+    val scope = rememberCoroutineScope()
+    val count by remember { container.exercises.observeCount() }.collectAsStateWithLifecycle(0)
+    val lookedAt by library.lookedAt.collectAsStateWithLifecycle(null)
+    var looking by remember { mutableStateOf(false) }
+    var result by rememberSaveable { mutableStateOf<String?>(null) }
+    SettingsGroup("Exercises") {
+        SettingsNote(
+            result ?: ("$count exercises on this phone. The app looks for new ones on GitHub once a week" +
+                (lookedAt?.let { ", last ${Formats.whenShort(it)}." } ?: ".")),
+            Modifier.testTag("exercises_text"),
+        )
+        OutlinedButton(
+            onClick = {
+                looking = true
+                scope.launch {
+                    result = library.look().text()
+                    looking = false
+                }
+            },
+            enabled = !looking,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).testTag("update_exercises"),
+        ) { Text(if (looking) "Looking…" else "Update exercises") }
+    }
+}
+
+private fun LocalLibrary.Look.text(): String = when (this) {
+    is LocalLibrary.Look.Updated -> when (added) {
+        0 -> "The exercises are updated."
+        1 -> "The exercises are updated, and there is one new."
+        else -> "The exercises are updated, and there are $added new ones."
+    }
+    LocalLibrary.Look.UpToDate -> "You have the newest exercises."
+    LocalLibrary.Look.Offline -> "GitHub can't be reached. Check the connection and try again."
+    is LocalLibrary.Look.Failed -> message
 }
 
 @Composable

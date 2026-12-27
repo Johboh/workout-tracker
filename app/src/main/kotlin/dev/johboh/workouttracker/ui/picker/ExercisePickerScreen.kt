@@ -272,7 +272,7 @@ fun ExercisePickerScreen(
             } else if (state.results.isEmpty()) {
                 Text(
                     if (state.filter.similar) "No exercise in the library works the same main muscles."
-                    else "No exercises match. The library arrives with the first sync.",
+                    else "No exercises match.",
                     modifier = Modifier.padding(24.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

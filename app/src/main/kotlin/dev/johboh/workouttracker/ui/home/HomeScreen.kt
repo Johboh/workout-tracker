@@ -53,6 +53,7 @@ import dev.johboh.workouttracker.container
 import dev.johboh.workouttracker.data.repo.Training
 import dev.johboh.workouttracker.domain.stats.Estimate
 import dev.johboh.workouttracker.ui.common.Formats
+import dev.johboh.workouttracker.ui.common.hasServer
 import dev.johboh.workouttracker.ui.history.HistoryList
 import dev.johboh.workouttracker.ui.muscles.ReadinessCard
 import dev.johboh.workouttracker.ui.templates.NoTemplates
@@ -101,7 +102,10 @@ fun HomeScreen(
     val estimates by vm.estimates.collectAsStateWithLifecycle()
     val readiness by vm.readiness.collectAsStateWithLifecycle()
     val refused by vm.refused.collectAsStateWithLifecycle()
+    val server = hasServer()
     var tab by rememberSaveable { mutableStateOf(HomeTab.Workouts) }
+    // The chat needs the server: gone with it.
+    if (!server && tab == HomeTab.Chat) tab = HomeTab.Workouts
     // Kept with Home, so an answer goes on arriving while another tab is shown.
     val chatVm: ChatViewModel = viewModel {
         val c = context.container
@@ -112,7 +116,7 @@ fun HomeScreen(
             if (tab == HomeTab.Chat) ChatTopBar(chatVm, onOpenSettings) else TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    SyncBadge(sync, onClick = vm::syncNow)
+                    if (server) SyncBadge(sync, onClick = vm::syncNow)
                     IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("open_settings")) {
                         Icon(Icons.Outlined.Settings, contentDescription = "Settings")
                     }
@@ -121,12 +125,12 @@ fun HomeScreen(
         },
         floatingActionButton = {
             if (tab == HomeTab.Workouts && templates != null) {
-                StartMenu(onStartEmpty, onLucky, onNewTemplate)
+                StartMenu(onStartEmpty, onLucky.takeIf { server }, onNewTemplate)
             }
         },
         bottomBar = {
             NavigationBar {
-                HomeTab.entries.forEach { t ->
+                HomeTab.entries.filter { server || it != HomeTab.Chat }.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
                         onClick = { tab = t },
@@ -162,7 +166,9 @@ fun HomeScreen(
                     CircularProgressIndicator()
                 }
                 templates!!.isEmpty() -> NoTemplates(
-                    synced = sync.lastSyncAt != null,
+                    // Without a server: once there are workouts, from a file.
+                    canImport = if (server) sync.lastSyncAt != null else !workouts.isNullOrEmpty(),
+                    waitForSync = server,
                     onImport = onImport,
                     onCreate = onNewTemplate,
                     modifier = modifier,
@@ -180,7 +186,7 @@ fun HomeScreen(
                     icon = Icons.Outlined.History,
                     title = "No history yet",
                     body = "Finished workouts will be listed here. " +
-                        "They arrive with the first sync.",
+                        if (server) "They arrive with the first sync." else "You can also import earlier ones from a file, in Settings → Import and export.",
                     modifier = modifier,
                 )
                 else -> {
@@ -220,7 +226,7 @@ private fun EmptyState(icon: ImageVector, title: String, body: String, modifier:
 
 /** One button for what is not in the list: an empty workout, a generated one, or a new saved one. */
 @Composable
-private fun StartMenu(onStartEmpty: () -> Unit, onLucky: () -> Unit, onNewTemplate: () -> Unit) {
+private fun StartMenu(onStartEmpty: () -> Unit, onLucky: (() -> Unit)?, onNewTemplate: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         ExtendedFloatingActionButton(
@@ -240,7 +246,7 @@ private fun StartMenu(onStartEmpty: () -> Unit, onLucky: () -> Unit, onNewTempla
             )
             item("Empty workout", Icons.Filled.PlayArrow, "start_empty", onStartEmpty)
             // Not a saved workout: generated each time it opens, so it is here, not a list entry.
-            item("I feel lucky", Icons.Outlined.Casino, "lucky_fab", onLucky)
+            if (onLucky != null) item("I feel lucky", Icons.Outlined.Casino, "lucky_fab", onLucky)
             HorizontalDivider()
             item("Create a saved workout", Icons.Filled.Add, "new_template", onNewTemplate)
         }

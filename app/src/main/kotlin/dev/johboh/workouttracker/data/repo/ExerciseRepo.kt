@@ -6,6 +6,10 @@ import dev.johboh.workouttracker.data.db.AppDatabase
 import dev.johboh.workouttracker.data.db.ExerciseDetails
 import dev.johboh.workouttracker.data.db.ExerciseEntity
 import dev.johboh.workouttracker.data.db.ExerciseOverrideEntity
+import dev.johboh.workouttracker.data.db.MetaKeys
+import dev.johboh.workouttracker.data.db.SyncMetaEntity
+import dev.johboh.workouttracker.data.library.LibraryExercise
+import dev.johboh.workouttracker.data.library.LocalLibrary
 import dev.johboh.workouttracker.data.net.ExerciseDto
 import dev.johboh.workouttracker.domain.format.DomainJson
 import dev.johboh.workouttracker.domain.kinds.KindGuesser
@@ -18,7 +22,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * The cached exercise library. Browsing and search are local; the server is only asked for a refresh.
+ * The exercise library, from the server or, without one, from the app itself ([LocalLibrary]). Browsing and
+ * search are local.
  * The fields the user picks for never-logged exercises are kept apart, so a refresh never loses them.
  */
 class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
@@ -66,9 +71,83 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
     suspend fun knowsFields(name: String): Boolean =
         Field.parseColumns(dao.get(name)?.columns) != null || dao.overrides().any { it.name == name }
 
-    /** Replaces the library in one transaction, and drops overrides the server now knows. */
+    /**
+     * Replaces the library with the server's in one transaction, and drops overrides the server now knows. An
+     * exercise made here that the server does not have yet stays.
+     */
     suspend fun replaceLibrary(list: List<ExerciseDto>) = db.withTransaction {
-        dao.replaceAll(list.distinctBy { it.name }.map(::entity))
+        val names = list.mapTo(HashSet()) { it.name.lowercase() }
+        val onlyHere = dao.all().filter { it.onlyHere && it.name.lowercase() !in names }
+        dao.replaceAll(list.distinctBy { it.name }.map(::entity) + onlyHere)
+        dropKnown(list)
+        db.syncMeta().put(SyncMetaEntity(MetaKeys.LIBRARY_FROM, LocalLibrary.SERVER))
+    }
+
+    /**
+     * Those of [list] whose new name can be followed here: not when it is the name of one of the user's own,
+     * whose history it would get mixed up with.
+     */
+    suspend fun renamable(list: List<ExerciseDto>): List<ExerciseDto> {
+        val own = dao.all().filter { it.custom }.mapTo(HashSet()) { it.name.lowercase() }
+        return list.filter { it.name.lowercase() !in own }
+    }
+
+    /**
+     * Replaces the built-in exercises, for the app without a server. The user's own stay, and win when one has the
+     * same name; so does what was changed on a server's web page. One that is no longer built in stays, as one of
+     * the user's own, if it was ever used.
+     */
+    suspend fun replaceBuiltIn(list: List<ExerciseDto>) = db.withTransaction {
+        val before = dao.all()
+        val own = before.filter { it.custom }
+        val taken = own.mapTo(HashSet()) { it.name.lowercase() }
+        val byId = before.filter { it.exerciseId != null }.associateBy { it.exerciseId }
+        val uses = db.workouts().exerciseUses().associate { it.exercise to it.uses }
+        val used = uses.keys + db.templates().all().flatMap { t -> TemplateRepo.decode(t.body).blocks.flatMap { b -> b.exercises.map { it.exercise } } }
+
+        val new = list.filter { it.name.lowercase() !in taken }.map { d ->
+            entity(d).copy(loggedWorkouts = uses[d.name]).withEditsOf(byId[d.id])
+        }
+        val names = taken + new.map { it.name.lowercase() }
+        val gone = before.filter { !it.custom && it.name.lowercase() !in names && (it.name in used || it.edited.isNotEmpty()) }
+        dao.replaceAll(new + own + gone.map { it.copy(custom = true) })
+        dropKnown(list)
+    }
+
+    /** What the user changed on [old] on the web page, and the note, on this newer version of the exercise. */
+    private fun ExerciseEntity.withEditsOf(old: ExerciseEntity?): ExerciseEntity {
+        if (old == null || (old.edited.isEmpty() && old.note == null)) return this
+        val was = details(old)
+        val now = details(this)
+        fun <T> pick(field: String, mine: T, new: T): T = if (field in old.edited) mine else new
+        val type = pick("type", old.type, type)
+        return copy(
+            type = type,
+            equipment = pick("equipment", old.equipment, equipment),
+            muscles = pick("primary_muscles", old.muscles, muscles),
+            categories = LibraryExercise.categoriesOf(type, pick("primary_muscles", old.muscles, muscles)),
+            fields = pick("fields", old.fields, fields),
+            perSide = pick("per_side", old.perSide, perSide),
+            perHand = pick("per_hand", old.perHand, perHand),
+            volumeFactor = LibraryExercise.volumeFactor(pick("per_side", old.perSide, perSide), pick("per_hand", old.perHand, perHand)),
+            // The usual bar follows the equipment, also an edited one.
+            barKg = if ("bar_kg" in old.edited || "equipment" in old.edited) old.barKg else barKg,
+            setup = pick("setup", old.setup, setup),
+            note = old.note,
+            edited = old.edited,
+            details = encode(
+                now.copy(
+                    primaryMuscles = pick("primary_muscles", was.primaryMuscles, now.primaryMuscles),
+                    secondaryMuscles = pick("secondary_muscles", was.secondaryMuscles, now.secondaryMuscles),
+                    steps = pick("steps", was.steps, now.steps),
+                    comment = pick("comment", was.comment, now.comment),
+                    youtube = pick("youtube", was.youtube, now.youtube),
+                ),
+            ),
+        )
+    }
+
+    private suspend fun dropKnown(list: List<ExerciseDto>) {
         val known = list.filter { Field.parseColumns(it.columns) != null }.map { it.name }
         if (known.isNotEmpty()) dao.deleteOverrides(known)
     }
@@ -87,8 +166,7 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
         equipment = it.equipment,
         // The values the user chose on the web page win over what the latest set happened to log.
         loggedFields = it.loggedFields.takeUnless { _ -> it.edited?.containsKey("fields") == true },
-        details = DomainJson.local.encodeToString(
-            ExerciseDetails.serializer(),
+        details = encode(
             ExerciseDetails(
                 primaryMuscles = it.primaryMuscles,
                 secondaryMuscles = it.secondaryMuscles,
@@ -106,7 +184,11 @@ class ExerciseRepo(private val db: AppDatabase, private val clock: Clock) {
         note = it.note?.takeIf { n -> n.isNotBlank() },
         setup = it.setup,
         aliases = it.aliases + it.formerNames,
+        custom = it.custom,
+        edited = it.edited?.keys?.sorted().orEmpty(),
     )
+
+    private fun encode(d: ExerciseDetails) = DomainJson.local.encodeToString(ExerciseDetails.serializer(), d)
 
     /** The user's choice of fields for an exercise the server does not know the fields of. */
     suspend fun setFields(name: String, fields: List<Field>) =

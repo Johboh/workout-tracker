@@ -40,11 +40,14 @@ import dev.johboh.workouttracker.container
 import dev.johboh.workouttracker.data.net.ApiClient
 import dev.johboh.workouttracker.data.net.ApiResult
 import dev.johboh.workouttracker.data.net.SuggestionDto
+import dev.johboh.workouttracker.data.repo.HistoryRepo
 import dev.johboh.workouttracker.data.repo.TemplateRepo
 import dev.johboh.workouttracker.data.sync.SyncScheduler
+import dev.johboh.workouttracker.domain.format.BlockInference
 import dev.johboh.workouttracker.domain.template.TemplateValidator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -57,11 +60,13 @@ data class ImportState(
     val done: Int? = null,
 )
 
-/** First run: turn workouts logged before into saved workouts (`/templates/from-history`). */
+/** First run: turn workouts logged before into saved workouts (`/templates/from-history`, or the same from the phone). */
 class ImportViewModel(
     private val api: ApiClient,
     private val templates: TemplateRepo,
     private val scheduler: SyncScheduler,
+    private val history: HistoryRepo,
+    private val hasServer: suspend () -> Boolean,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ImportState())
     val state: StateFlow<ImportState> = _state
@@ -71,6 +76,11 @@ class ImportViewModel(
     fun load() {
         _state.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
+            if (!hasServer()) {
+                val own = history.latestByName().map { (name, entries) -> BlockInference.toTemplate(name, entries).let { SuggestionDto(name = name, blocks = it.blocks) } }
+                _state.update { it.copy(loading = false, suggestions = own.sortedBy { s -> s.name.lowercase() }) }
+                return@launch
+            }
             when (val r = api.call { suggestions() }) {
                 is ApiResult.Ok -> _state.update { it.copy(loading = false, suggestions = r.value.templates.sortedBy { s -> s.name.lowercase() }) }
                 is ApiResult.Offline -> _state.update { it.copy(loading = false, error = "Can't reach the server. Check the connection and try again.") }
@@ -106,7 +116,7 @@ fun ImportTemplatesScreen(onDone: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val vm: ImportViewModel = viewModel {
         val c = context.container
-        ImportViewModel(c.api, c.templates, c.syncScheduler)
+        ImportViewModel(c.api, c.templates, c.syncScheduler, c.history) { c.settings.hasServer.first() }
     }
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) { if (state.done != null) onDone() }

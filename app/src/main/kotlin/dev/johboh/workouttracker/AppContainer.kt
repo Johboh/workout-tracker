@@ -29,6 +29,7 @@ import dev.johboh.workouttracker.data.db.WorkoutSource
 import dev.johboh.workouttracker.data.health.HealthConnectGateway
 import dev.johboh.workouttracker.data.health.HealthSync
 import dev.johboh.workouttracker.data.health.HealthWorkouts
+import dev.johboh.workouttracker.data.library.LocalLibrary
 import dev.johboh.workouttracker.data.muscles.MusclesRepo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +101,9 @@ class AppContainer(context: Context) {
         sessions.session.map { it != null }.stateIn(appScope, SharingStarted.Eagerly, null)
     }
 
+    /** Whether there is a server; null until the settings have been read (the splash waits). */
+    val hasServer: StateFlow<Boolean?> by lazy { settings.hasServer.stateIn(appScope, SharingStarted.Eagerly, null) }
+
     val tones: Tones by lazy { Tones(appContext) }
 
     val alerts: AlertCoordinator by lazy { AlertCoordinator(appContext, sessions, tones, settings, clock, appScope) }
@@ -170,7 +174,23 @@ class AppContainer(context: Context) {
         )
     }
 
-    val syncEngine: SyncEngine by lazy { SyncEngine(api, database, exercises, history, templates, settings, ExerciseRenames(database, sessions, settings), clock) }
+    private val renames by lazy { ExerciseRenames(database, sessions, settings) }
+
+    val syncEngine: SyncEngine by lazy { SyncEngine(api, database, exercises, history, templates, settings, renames, clock, hasServer = { settings.hasServer.first() }) }
+
+    /** The exercises without a server: inside the app, and newer ones from GitHub. */
+    val library: LocalLibrary by lazy {
+        LocalLibrary(
+            builtIn = { appContext.assets.open("exercises.json") },
+            builtInVersion = BuildConfig.EXERCISES_VERSION,
+            dir = java.io.File(appContext.filesDir, "exercises"),
+            db = database,
+            exercises = exercises,
+            renames = renames,
+            hasServer = { settings.hasServer.first() },
+            clock = clock,
+        )
+    }
 
     /** Import and export of workouts as a CSV file. */
     val transfer: dev.johboh.workouttracker.data.transfer.TransferRepo by lazy {

@@ -32,6 +32,7 @@ import dev.johboh.workouttracker.data.settings.SettingsStore
 import dev.johboh.workouttracker.domain.model.Template
 import dev.johboh.workouttracker.domain.stats.Estimate
 import dev.johboh.workouttracker.ui.common.Formats
+import dev.johboh.workouttracker.ui.common.hasServer
 
 /**
  * Templates sorted by name, by when last started here, or by when a workout of it was last
@@ -93,6 +94,7 @@ fun TemplateList(
     /** Cards above the list. */
     header: @Composable ColumnScope.() -> Unit = {},
 ) {
+    val server = hasServer()
     // Room below the last one for the Start button.
     LazyColumn(modifier.testTag("template_list"), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "header") {
@@ -128,7 +130,7 @@ fun TemplateList(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (item.pending) {
+                if (item.pending && server) {
                     Text("Not uploaded yet", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                 }
             }
@@ -137,9 +139,9 @@ fun TemplateList(
     }
 }
 
-/** No templates: offer the import from history (once synced) and an empty start. */
+/** No templates: offer the import from history (when there is one) and an empty start. */
 @Composable
-fun NoTemplates(synced: Boolean, onImport: () -> Unit, onCreate: () -> Unit, modifier: Modifier = Modifier) {
+fun NoTemplates(canImport: Boolean, waitForSync: Boolean, onImport: () -> Unit, onCreate: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -147,13 +149,14 @@ fun NoTemplates(synced: Boolean, onImport: () -> Unit, onCreate: () -> Unit, mod
     ) {
         Text("No workouts yet", style = MaterialTheme.typography.titleLarge)
         Text(
-            if (synced) "Import the workouts you have logged before, or build one from scratch."
+            if (canImport) "Import the workouts you have logged before, or build one from scratch."
+            else if (!waitForSync) "Build a workout from scratch. If you have logged workouts in another app, you can import them from a file in Settings → Import and export."
             else "Build a workout from scratch. Once the app has synced with your server, you can also import the workouts you have logged before.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        if (synced) Button(onClick = onImport, modifier = Modifier.testTag("import_templates")) { Text("Import your workouts") }
+        if (canImport) Button(onClick = onImport, modifier = Modifier.testTag("import_templates")) { Text("Import your workouts") }
         OutlinedButton(onClick = onCreate, modifier = Modifier.testTag("create_template")) { Text("Create a workout") }
     }
 }

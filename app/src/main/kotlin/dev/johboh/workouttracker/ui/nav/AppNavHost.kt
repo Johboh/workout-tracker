@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavDestination.Companion.hasRoute
 import dev.johboh.workouttracker.container
 import dev.johboh.workouttracker.data.repo.SessionStarter
+import dev.johboh.workouttracker.ui.common.hasServer
 import dev.johboh.workouttracker.ui.history.ExerciseHistoryScreen
 import dev.johboh.workouttracker.ui.history.HistoryDetailScreen
 import dev.johboh.workouttracker.ui.sync.SyncStatusScreen
@@ -223,7 +224,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
                 multi = route.multi,
                 similarTo = route.similarTo,
                 // Adding exercises: Smart shuffle offers some that fit the workout.
-                suggestFor = if (route.multi) dev.johboh.workouttracker.data.swap.SuggestRequest(route.workout, route.templateId, skipRecent = route.skipRecent) else null,
+                suggestFor = if (route.multi && hasServer()) dev.johboh.workouttracker.data.swap.SuggestRequest(route.workout, route.templateId, skipRecent = route.skipRecent) else null,
                 onPicked = { names ->
                     nav.previousBackStackEntry?.savedStateHandle?.set(PICKED, ArrayList(names))
                     nav.popBackStack()

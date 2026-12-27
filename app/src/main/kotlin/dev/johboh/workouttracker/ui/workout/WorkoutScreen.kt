@@ -148,7 +148,7 @@ fun WorkoutScreen(
     val context = LocalContext.current
     val vm: WorkoutViewModel = viewModel {
         val c = context.container
-        WorkoutViewModel(c.sessions, c.exercises, c.history, c.templates, c.lastTime, c.settings, c.ticker, c.clock, createSavedStateHandle(), c.swaps::suggest)
+        WorkoutViewModel(c.sessions, c.exercises, c.history, c.templates, c.lastTime, c.settings, c.ticker, c.clock, createSavedStateHandle(), c.swaps::suggest) { c.hasServer.value == true }
     }
     val session by vm.session.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()

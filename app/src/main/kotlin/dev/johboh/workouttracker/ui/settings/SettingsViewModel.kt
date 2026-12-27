@@ -118,6 +118,15 @@ class SettingsViewModel(
         }
     }
 
+    /** Back to using the app without a server. What is on the phone stays. */
+    fun leaveServer() {
+        viewModelScope.launch {
+            settings.clearServerUrl()
+            discardEdits()
+            _messages.send("The app no longer uses a server")
+        }
+    }
+
     fun onBodyweightChange(text: String) {
         bodyweightTouched = true
         _state.update { it.copy(bodyweightInput = text, bodyweightError = null) }

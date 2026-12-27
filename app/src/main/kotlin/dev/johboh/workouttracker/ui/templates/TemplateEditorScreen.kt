@@ -91,7 +91,7 @@ fun TemplateEditorScreen(
     val context = LocalContext.current
     val vm: TemplateEditorViewModel = viewModel {
         val c = context.container
-        TemplateEditorViewModel(templateId, c.templates, c.exercises, c.lastTime, c.syncScheduler, createSavedStateHandle(), c.swaps::suggest)
+        TemplateEditorViewModel(templateId, c.templates, c.exercises, c.lastTime, c.syncScheduler, createSavedStateHandle(), c.swaps::suggest) { c.hasServer.value == true }
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val swapState by vm.swap.state.collectAsStateWithLifecycle()

@@ -24,7 +24,8 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         val hasSession = container.hasSession
-        splash.setKeepOnScreenCondition { hasSession.value == null }
+        val hasServer = container.hasServer
+        splash.setKeepOnScreenCondition { hasSession.value == null || hasServer.value == null }
         enableEdgeToEdge()
         // Not again when the activity is recreated with the same intent (rotation).
         if (savedInstanceState == null) startFrom(intent)

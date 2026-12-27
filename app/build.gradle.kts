@@ -1,5 +1,8 @@
+import java.net.URI
+import java.security.MessageDigest
 import java.time.Duration
 import java.util.Properties
+import java.util.zip.GZIPInputStream
 
 plugins {
     alias(libs.plugins.android.application)
@@ -44,6 +47,41 @@ val appVersionCode: Int = releaseVersion.split('.').map(String::toInt).let { (ma
     major * 10_000_000 + minor * 100_000 + patch * 1_000 + commitsSince.coerceAtMost(999)
 }
 
+// The exercises inside the app, for using it without a server: fetched from the server's project on GitHub,
+// where they live, and never in git here. -PexercisesFile=<file> takes a local one instead (made with the
+// server's library/publish.py), to try exercises that are not published yet.
+val exercisesPin = Properties().apply { rootProject.file("gradle/exercises.properties").inputStream().use { load(it) } }
+
+abstract class FetchExercises : DefaultTask() {
+    @get:Input abstract val url: Property<String>
+    @get:Input abstract val sha256: Property<String>
+    @get:Optional @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val local: RegularFileProperty
+    @get:OutputDirectory abstract val folder: DirectoryProperty
+
+    @TaskAction
+    fun fetch() {
+        val packed = if (local.isPresent) local.get().asFile.readBytes() else {
+            URI(url.get()).toURL().openConnection().apply { connectTimeout = 20_000; readTimeout = 60_000 }.getInputStream().use { it.readBytes() }
+        }
+        if (!local.isPresent) {
+            val sum = MessageDigest.getInstance("SHA-256").digest(packed).joinToString("") { "%02x".format(it) }
+            check(sum == sha256.get()) { "${url.get()} is not the file that gradle/exercises.properties names: its sha256 is $sum" }
+        }
+        folder.get().file("exercises.json").asFile.writeBytes(GZIPInputStream(packed.inputStream()).use { it.readBytes() })
+    }
+}
+
+val fetchExercises = tasks.register<FetchExercises>("fetchExercises") {
+    val (format, version) = listOf("format", "version").map(exercisesPin::getProperty)
+    url = "https://github.com/Johboh/workout-tracker-backend/releases/download/library/exercises-$format-$version.json.gz"
+    sha256 = exercisesPin.getProperty("sha256")
+    providers.gradleProperty("exercisesFile").orNull?.let { local = rootProject.file(it) }
+}
+
+androidComponents {
+    onVariants { it.sources.assets?.addGeneratedSourceDirectory(fetchExercises, FetchExercises::folder) }
+}
+
 android {
     namespace = "dev.johboh.workouttracker"
     compileSdk {
@@ -56,6 +94,7 @@ android {
         targetSdk = 37
         versionCode = appVersionCode
         versionName = if (commitsSince == 0) releaseVersion else "$releaseVersion-dev.$commitsSince"
+        buildConfigField("long", "EXERCISES_VERSION", exercisesPin.getProperty("version") + "L")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

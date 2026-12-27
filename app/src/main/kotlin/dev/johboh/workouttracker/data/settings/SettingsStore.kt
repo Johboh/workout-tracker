@@ -27,6 +27,12 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         .map { it[SERVER_URL].orEmpty() }
         .distinctUntilChanged()
 
+    /** Whether the user has given a server. The app works without one. */
+    val hasServer: Flow<Boolean> = serverUrl.map { it.isNotEmpty() }.distinctUntilChanged()
+
+    /** Back to using the app without a server. */
+    suspend fun clearServerUrl() = store.edit { it.remove(SERVER_URL) }
+
     /** Validates and saves the URL. Returns the result; nothing is saved when it is invalid. */
     suspend fun setServerUrl(input: String): ServerUrl.Result {
         val result = ServerUrl.parse(input)

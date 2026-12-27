@@ -48,6 +48,11 @@ class HistoryRepo(private val db: AppDatabase) {
         return withContext(Dispatchers.Default) { WorkoutRecords.of(sets, fields) }
     }
 
+    /** The latest workout of each name, with its sets: to make saved workouts of. */
+    suspend fun latestByName(): Map<String, List<Entry>> =
+        dao.all().filter { it.name.isNotBlank() }.sortedByDescending { it.start }.distinctBy { it.name.trim().lowercase() }
+            .associate { it.name to entries(it.key) }.filterValues { it.isNotEmpty() }
+
     /** "Last time": the sets of [exercise] in the latest workout before [before]. */
     suspend fun lastSession(exercise: String, before: Long): List<Entry> =
         dao.lastSession(exercise, before).map { it.toEntry() }

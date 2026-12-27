@@ -46,6 +46,7 @@ import dev.johboh.workouttracker.data.db.WorkoutSource
 import dev.johboh.workouttracker.data.health.HealthActivity
 import dev.johboh.workouttracker.domain.time.FinishTimes
 import dev.johboh.workouttracker.ui.common.Formats
+import dev.johboh.workouttracker.ui.common.hasServer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -210,6 +211,7 @@ private fun ActivityRow(a: HealthActivity, dayLabel: LocalDate?) {
 
 @Composable
 private fun WorkoutCard(w: WorkoutEntity, records: Int, dayLabel: LocalDate?, onClick: () -> Unit) {
+    val server = hasServer()
     Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)) {
         DayColumn(dayLabel)
         Card(
@@ -243,7 +245,7 @@ private fun WorkoutCard(w: WorkoutEntity, records: Int, dayLabel: LocalDate?, on
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                sourceLabel(w)?.let {
+                sourceLabel(w, server)?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                 }
             }
@@ -251,9 +253,10 @@ private fun WorkoutCard(w: WorkoutEntity, records: Int, dayLabel: LocalDate?, on
     }
 }
 
-/** Where a workout came from, or that it is not on the server yet. */
-fun sourceLabel(w: WorkoutEntity): String? = when {
+/** Where a workout came from, or that it is not on the [server] yet. */
+fun sourceLabel(w: WorkoutEntity, server: Boolean = true): String? = when {
     w.source.imported -> "External app"
+    !server -> null
     w.syncState == SyncState.Uploaded -> null
     w.syncState == SyncState.Failed -> "Upload failed"
     else -> "Not uploaded yet"

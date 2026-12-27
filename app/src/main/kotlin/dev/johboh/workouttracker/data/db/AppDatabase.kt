@@ -40,9 +40,9 @@ import kotlinx.coroutines.flow.Flow
         OutboxEntity::class,
         ActiveSessionEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8, spec = AppDatabase.PullTemplatesAgain::class), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10, spec = AppDatabase.DropSwedishNames::class), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12, spec = AppDatabase.OneImportedSource::class)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8, spec = AppDatabase.PullTemplatesAgain::class), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10, spec = AppDatabase.DropSwedishNames::class), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12, spec = AppDatabase.OneImportedSource::class), AutoMigration(from = 12, to = 13)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -103,4 +103,8 @@ object MetaKeys {
     const val TEMPLATES_REV = "templates_rev"
     /** Which renamed exercises have been followed here ([dev.johboh.workouttracker.data.repo.ExerciseRenames]). */
     const val EXERCISE_NAMES = "exercise_names"
+    /** Where the exercises here come from: a file and its version, or the server ([dev.johboh.workouttracker.data.library.LocalLibrary]). */
+    const val LIBRARY_FROM = "library_from"
+    /** When GitHub was last asked for newer exercises, and answered. */
+    const val LIBRARY_LOOKED_AT = "library_looked_at"
 }

@@ -106,7 +106,7 @@ fun ExerciseInfoScreen(
             val e = i.exercise
             val d = i.details
             if (e == null) {
-                Text("This exercise is not in the library on this phone. Sync to fetch it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("There is no more to tell about this exercise: it is not among the exercises on this phone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 return@Column
             }
             e.note?.let { MyNote(it) }

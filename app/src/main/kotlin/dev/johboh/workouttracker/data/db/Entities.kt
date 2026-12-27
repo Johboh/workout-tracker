@@ -46,6 +46,12 @@ data class ExerciseEntity(
     @ColumnInfo(defaultValue = "[]") val setup: List<String> = emptyList(),
     /** From v11: what else it is called, or was called before; for search. */
     @ColumnInfo(defaultValue = "[]") val aliases: List<String> = emptyList(),
+    /** From v13: one of the user's own; its id is "custom-…". */
+    @ColumnInfo(defaultValue = "0") val custom: Boolean = false,
+    /** From v13: what the user changed on it on the web page (the server's names of the fields). */
+    @ColumnInfo(defaultValue = "[]") val edited: List<String> = emptyList(),
+    /** From v13: made on this phone, and not on a server yet. */
+    @ColumnInfo(name = "only_here", defaultValue = "0") val onlyHere: Boolean = false,
 ) {
     /** The columns this exercise logs. */
     val columns: List<String>? get() = loggedFields ?: fields

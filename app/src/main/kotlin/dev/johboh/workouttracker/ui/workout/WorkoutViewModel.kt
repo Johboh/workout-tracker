@@ -99,6 +99,8 @@ class WorkoutViewModel(
     private val clock: Clock,
     private val handle: SavedStateHandle,
     suggest: suspend (dev.johboh.workouttracker.data.swap.SwapRequest) -> dev.johboh.workouttracker.data.net.ApiResult<dev.johboh.workouttracker.data.swap.SwapDto>,
+    /** Smart shuffle asks the server. */
+    private val hasServer: () -> Boolean = { true },
 ) : ViewModel(), MenuActions {
 
     val session: StateFlow<Session?> = sessions.session.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -248,7 +250,7 @@ class WorkoutViewModel(
     /** The Swap exercise sheet (suggestions from the server). */
     val swap = SwapController(suggest, viewModelScope)
 
-    override val canSwap: Boolean get() = session.value?.mode == SessionMode.Live
+    override val canSwap: Boolean get() = hasServer() && session.value?.mode == SessionMode.Live
 
     override fun swap(exerciseId: Long) {
         val s = session.value ?: return

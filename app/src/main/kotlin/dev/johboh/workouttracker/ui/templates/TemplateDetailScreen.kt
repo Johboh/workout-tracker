@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import dev.johboh.workouttracker.ui.common.hasServer
 import dev.johboh.workouttracker.ui.muscles.MusclesWorked
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -73,6 +74,7 @@ fun TemplateDetailScreen(
 ) {
     val context = LocalContext.current
     val c = context.container
+    val server = hasServer()
     val scope = rememberCoroutineScope()
     val item by remember(templateId) { c.templates.observe(templateId) }.collectAsStateWithLifecycle(null)
     val session by produceState<Session?>(null, item) {
@@ -158,7 +160,7 @@ fun TemplateDetailScreen(
             }
             CarryOverLine(t)
             t.note?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-            if (item?.pending == true) {
+            if (item?.pending == true && server) {
                 Text("Not uploaded yet: it goes to the server on the next sync.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
             }
             TemplateBlocks(s, onInfo)
@@ -173,7 +175,7 @@ fun TemplateDetailScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete ${item?.template?.name}?") },
-            text = { Text("The workout is removed here and from the server. Your logged history is not affected.") },
+            text = { Text((if (server) "The workout is removed here and from the server." else "The saved workout is removed.") + " Your logged history is not affected.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false

@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.johboh.workouttracker.data.update.ReleaseNote
 import dev.johboh.workouttracker.data.update.UpdateController
 import dev.johboh.workouttracker.data.update.UpdateSource
+import dev.johboh.workouttracker.ui.common.hasServer
 import dev.johboh.workouttracker.ui.settings.SettingsGroup
 import dev.johboh.workouttracker.ui.settings.SettingsNote
 import dev.johboh.workouttracker.ui.settings.SettingsSwitch
@@ -110,7 +111,8 @@ fun UpdatesGroup(
         return@SettingsGroup
     }
     SettingsNote("Get updates from")
-    UpdateSource.entries.forEach { s ->
+    val server = hasServer()
+    UpdateSource.entries.filter { it != UpdateSource.Server || server || source == it }.forEach { s ->
         Row(
             Modifier.fillMaxWidth()
                 .selectable(selected = s == source, enabled = progress == null, role = Role.RadioButton) { if (s != source) onSource(s) }

@@ -106,7 +106,8 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, onOpen: (SettingsP
             page(SettingsPage.Health, SettingsSummary.health(health.writes, health.weight, health.activities))
         }
         SettingsGroup("Workout Tracker") {
-            page(SettingsPage.Server, SettingsSummary.sync(data.sync, data.waiting), error = data.sync.lastResult is SyncResult.Failed && !data.sync.running)
+            if (state.savedUrl.isEmpty()) page(SettingsPage.Server, "Not used: everything is on this phone")
+            else page(SettingsPage.Server, SettingsSummary.sync(data.sync, data.waiting), error = data.sync.lastResult is SyncResult.Failed && !data.sync.running)
             page(SettingsPage.Transfer, "Your workouts as a CSV file")
             page(SettingsPage.App, SettingsSummary.app(updates.current, available?.versionName))
         }
@@ -139,7 +140,8 @@ private fun BodyweightDialog(state: SettingsState, onChange: (String) -> Unit, o
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("bodyweight"),
                 )
                 Text(
-                    "Fills the body weight of bodyweight exercises. A later one from the server, or from a scale through Health Connect, replaces it.",
+                    "Fills the body weight of bodyweight exercises. A later one from " + (if (state.savedUrl.isEmpty()) "" else "the server, or from ") +
+                        "a scale through Health Connect, replaces it.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

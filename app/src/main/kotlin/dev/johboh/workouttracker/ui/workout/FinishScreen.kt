@@ -137,7 +137,7 @@ fun FinishScreen(onBack: () -> Unit, onSaved: (key: String, live: Boolean) -> Un
             if (state.invalid.isNotEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Column(Modifier.padding(12.dp).testTag("finish_invalid")) {
-                        Text("The server would not accept this workout:", color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text("This workout can't be saved as it is:", color = MaterialTheme.colorScheme.onErrorContainer)
                         state.invalid.forEach { Text(it, color = MaterialTheme.colorScheme.onErrorContainer) }
                     }
                 }

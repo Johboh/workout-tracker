@@ -37,6 +37,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import dev.johboh.workouttracker.data.sync.SyncEngine
+import dev.johboh.workouttracker.ui.common.hasServer
 import kotlinx.coroutines.launch
 import dev.johboh.workouttracker.ui.muscles.MusclesWorked
 import androidx.compose.runtime.remember
@@ -84,6 +85,7 @@ fun SummaryScreen(workoutKey: String, celebrate: Boolean = false, onDone: () -> 
         }
         value = Figures(Stats.summary(entries, c.exercises.muscleInfo()), records)
     }
+    val server = hasServer()
     BackHandler(onBack = onDone)
 
     var bursts by remember { mutableIntStateOf(0) }
@@ -169,7 +171,7 @@ fun SummaryScreen(workoutKey: String, celebrate: Boolean = false, onDone: () -> 
                 SyncState.Failed -> Icons.Outlined.ErrorOutline to "The server refused the upload. See Settings → Server and sync."
                 else -> Icons.Outlined.CloudUpload to "Saved on the phone. It uploads on the next sync, when the server is reachable."
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (server) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("summary_sync"))
             }

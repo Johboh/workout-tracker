@@ -58,6 +58,7 @@ import dev.johboh.workouttracker.domain.template.TemplateValidator
 import dev.johboh.workouttracker.domain.time.FinishTimes
 import dev.johboh.workouttracker.ui.common.Formats
 import dev.johboh.workouttracker.ui.common.Values
+import dev.johboh.workouttracker.ui.common.hasServer
 import dev.johboh.workouttracker.ui.muscles.MusclesWorked
 import dev.johboh.workouttracker.ui.templates.TemplateBlocks
 import kotlinx.coroutines.launch
@@ -76,6 +77,7 @@ fun HistoryDetailScreen(
     onExercise: (String) -> Unit,
 ) {
     val c = LocalContext.current.container
+    val server = hasServer()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val workout by remember(workoutKey) { c.history.observeWorkout(workoutKey) }.collectAsStateWithLifecycle(null)
@@ -170,7 +172,7 @@ fun HistoryDetailScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("${Formats.day(w.start)} · ${Formats.timeRange(w.start, w.end)}", style = MaterialTheme.typography.bodyLarge)
-            sourceLabel(w)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary) }
+            sourceLabel(w, server)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary) }
             w.comment?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(12.dp).testTag("history_totals"), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -205,7 +207,7 @@ fun HistoryDetailScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete this workout?") },
-            text = { Text("It is removed here and from the server. This cannot be undone.") },
+            text = { Text((if (server) "It is removed here and from the server." else "It is removed from this phone.") + " This cannot be undone.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false

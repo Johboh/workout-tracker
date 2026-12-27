@@ -85,6 +85,8 @@ class TemplateEditorViewModel(
     private val scheduler: SyncScheduler,
     private val handle: SavedStateHandle,
     suggest: suspend (dev.johboh.workouttracker.data.swap.SwapRequest) -> dev.johboh.workouttracker.data.net.ApiResult<dev.johboh.workouttracker.data.swap.SwapDto>,
+    /** Smart shuffle asks the server. */
+    private val hasServer: () -> Boolean = { true },
 ) : ViewModel(), MenuActions {
     private val _state = MutableStateFlow(EditorState(isNew = templateId == null))
     val state: StateFlow<EditorState> = _state.asStateFlow()
@@ -183,7 +185,7 @@ class TemplateEditorViewModel(
     /** The Smart shuffle sheet: the server's suggestions for another exercise in its place. */
     val swap = dev.johboh.workouttracker.ui.workout.SwapController(suggest, viewModelScope)
 
-    override val canSwap: Boolean get() = true
+    override val canSwap: Boolean get() = hasServer()
 
     override fun swap(exerciseId: Long) {
         closePad()
