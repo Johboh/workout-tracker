@@ -15,6 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: release
+    outputs:
+      version: ${{ steps.files.outputs.version }}
+      code: ${{ steps.files.outputs.code }}
     env:
       CERTIFICATE: afa9217991dfc19327d1b3f654acc45a92babe65886c970519d7c58b190eff0d
     steps:
@@ -36,7 +39,14 @@ jobs:
       - run: ./gradlew :domain:test :app:testDebugUnitTest
 
       - name: Build, without the key
-        run: ./gradlew :app:assembleRelease
+        run: ./gradlew :app:assembleRelease :app:bundlePlay
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: app/build/outputs/bundle/play/app-play.aab
+          if-no-files-found: error
+          retention-days: 5
 
       - name: Sign
         env:
@@ -48,11 +58,61 @@ jobs:
           tools/sign-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/signed.apk"
 
       - name: Collect the files
+        id: files
         run: |
           tools/release-files.py dist --apk "$RUNNER_TEMP/signed.apk" --url-base "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
           test -f "dist/workout-tracker-$VERSION.apk"
           (cd dist && sha256sum ./*.apk > SHA256SUMS)
+          jq -r '"version=\(.version_name)", "code=\(.version_code)"' dist/latest.json >> "$GITHUB_OUTPUT"
 
       - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # A job of its own: if Google Play refuses it, the release on GitHub is there all the same, and this can be run again.
+  play:
+    name: Google Play
+    needs: release
+    if: github.repository == 'Johboh/workout-tracker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+    concurrency: play
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: play
+
+      - name: Sign
+        env:
+          PLAY_UPLOAD_KEYSTORE_BASE64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          PLAY_UPLOAD_PASSWORD: ${{ secrets.PLAY_UPLOAD_PASSWORD }}
+        run: |
+          if [ -z "$PLAY_UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "::notice::There is no upload key, so nothing is sent to Google Play"
+            exit 0
+          fi
+          tools/sign-bundle.sh play/app-play.aab app-play-signed.aab
+
+      - name: Publish
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+          CODE: ${{ needs.release.outputs.code }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT" ]; then
+            echo "::notice::There is no PLAY_SERVICE_ACCOUNT, so nothing is sent to Google Play"
+            exit 0
+          fi
+          tools/release-files.py --notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          tools/play-publish.py production app-play-signed.aab "$CODE" "$VERSION" "$RUNNER_TEMP/notes.md"
