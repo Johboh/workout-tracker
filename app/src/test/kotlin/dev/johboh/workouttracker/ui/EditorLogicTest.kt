@@ -67,6 +67,26 @@ class EditorLogicTest {
         assertEquals("", Values.padSeparator(Field.Reps))
     }
 
+    @Test fun `a pace is minutes and seconds, shown and typed`() {
+        val f = Field.TimePer500
+        assertEquals(listOf("2:06", "1:59.6", ""), listOf(126.0, 119.6, null).map { Values.format(f, it) })
+        val empty = PadBuffer.of(f, null)
+        assertEquals("", PadBuffer.display(empty))
+        val typed = empty.keys(d(2), d(0), d(6))
+        assertEquals(126.0, typed.value)
+        assertEquals("2:06", PadBuffer.display(typed))
+        assertEquals(126.0, empty.keys(d(2), PadKey.Dot, d(0), d(6)).value)
+        assertEquals("2:05", PadBuffer.display(PadBuffer.of(f, 126.0).keys(PadKey.Minus)))
+        // The tenths of an imported one stay, until something else is typed.
+        val tenths = PadBuffer.of(f, 119.6)
+        assertEquals(119.6, tenths.value!!, 1e-9)
+        assertEquals("1:59.6", PadBuffer.display(tenths))
+        assertEquals("2:00.6", PadBuffer.display(tenths.keys(PadKey.Plus)))
+        assertEquals("2:00", PadBuffer.display(tenths.keys(PadKey.Plus, PadKey.Dot, d(9), PadKey.Back)))
+        assertEquals(125.0, tenths.keys(d(2), d(0), d(5)).value)
+        assertEquals(":", Values.padSeparator(f))
+    }
+
     @Test fun `steppers, backspace and clear`() {
         assertEquals(62.5, PadBuffer.of(Field.Weight, 60.0).keys(PadKey.Plus).value)
         assertEquals(0.0, PadBuffer.of(Field.Reps, 0.0).keys(PadKey.Minus).value)

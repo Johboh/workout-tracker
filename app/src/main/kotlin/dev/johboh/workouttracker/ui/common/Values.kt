@@ -46,6 +46,7 @@ object Values {
 
     fun format(field: Field, v: Double?): String = when (field) {
         Field.Time -> duration(v?.toInt())
+        Field.TimePer500 -> v?.let(::pace).orEmpty()
         else -> number(v)
     }
 
@@ -73,14 +74,17 @@ object Values {
         else -> 1.0
     }
 
+    /** Minutes and seconds, in the cells and on the number pad: a time, and the time per 500 m. */
+    fun isClock(field: Field): Boolean = field == Field.Time || field == Field.TimePer500
+
     fun allowsDecimal(field: Field): Boolean = when (field) {
-        Field.Reps, Field.Time, Field.Rpm, Field.Calories, Field.HeartRate -> false
+        Field.Reps, Field.Time, Field.TimePer500, Field.Rpm, Field.Calories, Field.HeartRate -> false
         else -> true
     }
 
     /** The number pad's bottom-left key: ":" for a time, "." for a number with decimals, else none. */
     fun padSeparator(field: Field): String = when {
-        field == Field.Time -> ":"
+        isClock(field) -> ":"
         allowsDecimal(field) -> "."
         else -> ""
     }
@@ -185,7 +189,8 @@ sealed interface PadKey {
 /**
  * The number pad's text buffer for one cell. The first key typed after opening replaces the value
  * ([fresh]); time is typed as digits filling from the right, so "1", "3", "0" is 1:30, or with
- * ":" between the parts, so "1", ":", "3", "0" is 1:30 too, and "4", "5", ":" is 45:00.
+ * ":" between the parts, so "1", ":", "3", "0" is 1:30 too, and "4", "5", ":" is 45:00. A pace is
+ * typed the same way; the tenths of one that came from elsewhere ("1:59.6") stay until it is changed.
  */
 data class PadBuffer(val field: Field, val text: String, val fresh: Boolean = true) {
 
@@ -193,7 +198,7 @@ data class PadBuffer(val field: Field, val text: String, val fresh: Boolean = tr
     val value: Double?
         get() = when {
             text.isEmpty() -> null
-            this.field == Field.Time -> timeToSeconds(text).toDouble()
+            Values.isClock(this.field) -> timeToSeconds(text)
             else -> text.toDoubleOrNull()
         }
 
@@ -202,9 +207,9 @@ data class PadBuffer(val field: Field, val text: String, val fresh: Boolean = tr
         PadKey.Dot -> when {
             // ":" for a time: what comes next is the next part (seconds after minutes). At most
             // h:m:s, and not two in a row.
-            field == Field.Time -> when {
+            Values.isClock(field) -> when {
                 fresh || text.isEmpty() -> copy(text = "0:", fresh = false)
-                text.count { it == ':' } >= 2 || text.endsWith(':') -> this
+                text.count { it == ':' } >= 2 || text.endsWith(':') || '.' in text -> this
                 else -> copy(text = "$text:", fresh = false)
             }
             !Values.allowsDecimal(field) -> this
@@ -220,16 +225,16 @@ data class PadBuffer(val field: Field, val text: String, val fresh: Boolean = tr
     }
 
     private fun typed(t: String): PadBuffer {
-        val clean = when (field) {
+        val clean = when {
             // After a ":" the part being typed holds two digits; more are ignored.
-            Field.Time -> if (':' in t) t.takeIf { it.substringAfterLast(':').length <= 2 } ?: text else t.trimStart('0').take(6)
+            Values.isClock(field) -> if (':' in t) t.takeIf { it.substringAfterLast(':').length <= 2 } ?: text else t.trimStart('0').take(6)
             else -> {
                 val dot = t.indexOf('.')
                 val limited = if (dot >= 0) t.take(dot + 3) else t
                 limited.trimStart('0').let { if (it.isEmpty() || it.startsWith('.')) "0$it" else it }.take(8)
             }
         }
-        return copy(text = if (field == Field.Time && clean.isEmpty()) "" else clean, fresh = false)
+        return copy(text = if (Values.isClock(field) && clean.isEmpty()) "" else clean, fresh = false)
     }
 
     private fun stepped(dir: Int): PadBuffer {
@@ -243,19 +248,21 @@ data class PadBuffer(val field: Field, val text: String, val fresh: Boolean = tr
             field = field,
             text = when {
                 value == null -> ""
-                field == Field.Time -> secondsToDigits(value.toInt())
+                field == Field.TimePer500 && Math.round(value * 10) % 10 != 0L -> Values.pace(value)
+                Values.isClock(field) -> secondsToDigits(Math.round(value).toInt())
                 else -> Values.number(value)
             },
         )
 
         /**
          * A time as typed: digits alone fill from the right ([digitsToSeconds]); with ":" the parts
-         * are h:m:s from the right, an empty part 0. "1:30" → 90 s, "45:" → 45 min, "1:2:3" → 3723 s.
+         * are h:m:s from the right, an empty part 0. "1:30" → 90 s, "45:" → 45 min, "1:2:3" → 3723 s,
+         * "1:59.6" → 119.6 s.
          */
-        fun timeToSeconds(t: String): Int {
-            if (':' !in t) return digitsToSeconds(t)
-            val parts = t.split(':').map { it.toIntOrNull() ?: 0 }.reversed()
-            return parts.getOrElse(0) { 0 } + parts.getOrElse(1) { 0 } * 60 + parts.getOrElse(2) { 0 } * 3600
+        fun timeToSeconds(t: String): Double {
+            if (':' !in t) return digitsToSeconds(t).toDouble()
+            val parts = t.split(':').map { it.toDoubleOrNull() ?: 0.0 }.reversed()
+            return parts.getOrElse(0) { 0.0 } + parts.getOrElse(1) { 0.0 } * 60 + parts.getOrElse(2) { 0.0 } * 3600
         }
 
         /** "130" → 90 s; "10000" → 1 h. Each pair of digits from the right is s, m, h. */
@@ -273,7 +280,7 @@ data class PadBuffer(val field: Field, val text: String, val fresh: Boolean = tr
 
         /** How the buffer reads on the pad, e.g. "1:30" while typing a time. */
         fun display(b: PadBuffer): String = when {
-            b.field == Field.Time -> Values.duration(b.value?.toInt())
+            Values.isClock(b.field) -> Values.format(b.field, b.value)
             else -> b.text
         }
     }

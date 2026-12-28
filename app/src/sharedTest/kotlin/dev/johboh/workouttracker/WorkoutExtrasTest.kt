@@ -114,6 +114,7 @@ class WorkoutExtrasTest {
         assertEquals(28.0, set.values.rpm)
         assertEquals(158.0, set.values.heartRate)
         assertEquals(480, set.values.timeSec)
+        rule.onNodeWithTag(cell(Field.TimePer500)).assertTextContains("2:00")
         assertEquals(2.0, set.values.distanceKM)
         shot(rule, rule.activity, "rower_filled")
         rule.onNodeWithTag("cell_${ex.sets[1].id}_${Field.Rpm.column}").assertExists()
