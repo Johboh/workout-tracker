@@ -292,7 +292,7 @@ fun TransferPage(say: (String) -> Unit, onImport: (Uri) -> Unit) {
 
 private fun day(d: LocalDate) = Formats.day(d.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
 
-private fun copyTo(context: Context, file: File, to: Uri): Boolean = try {
+internal fun copyTo(context: Context, file: File, to: Uri): Boolean = try {
     // "wt": a longer file that is replaced leaves nothing behind.
     context.contentResolver.openOutputStream(to, "wt")?.use { out -> file.inputStream().use { it.copyTo(out) } } != null
 } catch (e: IOException) {
@@ -301,10 +301,10 @@ private fun copyTo(context: Context, file: File, to: Uri): Boolean = try {
     false
 }
 
-private fun share(context: Context, file: File) {
+internal fun share(context: Context, file: File, type: String = "text/csv") {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND)
-        .setType("text/csv")
+        .setType(type)
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     // The share sheet itself shows the file's name, so it needs to read it too.
@@ -312,7 +312,8 @@ private fun share(context: Context, file: File) {
     context.startActivity(Intent.createChooser(send, null))
 }
 
-private const val EXPORTS = "exports"
+/** In the cache: what res/xml/files.xml lets the share sheet read. */
+internal const val EXPORTS = "exports"
 
 /** What phones and apps call a CSV file; others are greyed out in the picker. */
 private val CSV_TYPES = arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")

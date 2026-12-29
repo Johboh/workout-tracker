@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import dev.johboh.workouttracker.container
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsLog
 import dev.johboh.workouttracker.data.repo.SessionRepo
 import dev.johboh.workouttracker.data.settings.SettingsStore
 import dev.johboh.workouttracker.domain.model.Session
@@ -78,6 +79,7 @@ class AlertCoordinator(
     private suspend fun play(alert: Alerts.Alert) {
         val rest = alert.kind == Alerts.Kind.RestDone || alert.hold
         val sound = if (rest) settings.restSound.first() else settings.emomSound.first()
+        DiagnosticsLog.log("timer") { "Plays ${alert.kind}, sound $sound, ${clock.now() - alert.at} ms after its time" }
         tones.play(alert.kind, sound, Chime.Style.of(settings.timerSound.first()))
     }
 
@@ -92,11 +94,13 @@ class AlertCoordinator(
         val at = next.first().at
         val pi = pendingIntent(context, at)
         val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        DiagnosticsLog.log("timer") { "Alarm in ${at - clock.now()} ms for ${next.joinToString { it.kind.name }}, exact $exact" }
         try {
             if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         } catch (e: SecurityException) {
             Log.w(TAG, "Exact alarm refused", e)
+            DiagnosticsLog.log("timer") { "Exact alarm refused: $e" }
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
     }
@@ -108,6 +112,7 @@ class AlertCoordinator(
 
     /** The alarm fired: play what is due (unless the app is visible and plays it itself), then set the next. */
     suspend fun onAlarm(at: Long) {
+        DiagnosticsLog.log("timer") { "Alarm came ${clock.now() - at} ms after its time, app on screen ${foreground.value}" }
         val s = sessions.current() ?: return
         if (!foreground.value) {
             Alerts.next(s, at).filter { it.at == at }.forEach { play(it) }
@@ -154,6 +159,7 @@ class AlertReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        DiagnosticsLog.log("system") { if (intent.action == Intent.ACTION_BOOT_COMPLETED) "The phone started" else "The app was updated" }
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {

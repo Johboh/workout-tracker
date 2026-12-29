@@ -20,6 +20,7 @@ Changes that are not released yet go under `## Unreleased`, at the top.
 - The rest timer shows its time on narrow phones too
 - The pace of a set is in minutes and seconds, such as 2:06 /500m instead of 126, and you type it that way too
 - Settings, About and updates: a link to the privacy policy
+- Settings, Diagnostics: the app can write down what it does, to find out why something went wrong. It is off until you turn it on, and you choose who gets it
 
 ## 0.4.0
 

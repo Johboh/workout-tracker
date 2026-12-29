@@ -26,6 +26,10 @@ import dev.johboh.workouttracker.data.chat.ChatClient
 import dev.johboh.workouttracker.data.chat.ChatRepo
 import dev.johboh.workouttracker.data.db.OutboxKind
 import dev.johboh.workouttracker.data.db.WorkoutSource
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsLog
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsWatch
+import dev.johboh.workouttracker.data.diagnostics.LogExport
+import dev.johboh.workouttracker.data.diagnostics.LogFile
 import dev.johboh.workouttracker.data.health.HealthConnectGateway
 import dev.johboh.workouttracker.data.health.HealthSync
 import dev.johboh.workouttracker.data.health.HealthWorkouts
@@ -53,6 +57,9 @@ class AppContainer(context: Context) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val clock: Clock = Clock.System
+
+    /** Outside the backup: neither the log nor that it is on goes to another phone. */
+    val diagnosticsLog: LogFile by lazy { LogFile(java.io.File(appContext.noBackupFilesDir, "diagnostics"), DiagnosticsWatch::header).also(DiagnosticsLog::install) }
 
     val database: AppDatabase by lazy {
         Room.databaseBuilder(appContext, AppDatabase::class.java, AppDatabase.NAME).build()
@@ -194,6 +201,15 @@ class AppContainer(context: Context) {
             renames = renames,
             hasServer = { settings.hasServer.first() },
             clock = clock,
+        )
+    }
+
+    val logExport: LogExport by lazy {
+        LogExport(
+            log = diagnosticsLog,
+            // A long log takes a while to send.
+            api = ApiClient(baseUrl = { settings.serverUrl.first() }, okHttp = ApiClient.patientOkHttp()),
+            dir = java.io.File(appContext.cacheDir, "exports"),
         )
     }
 

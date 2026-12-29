@@ -1,5 +1,6 @@
 package dev.johboh.workouttracker.data.repo
 
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsLog
 import dev.johboh.workouttracker.data.settings.SettingsStore
 import dev.johboh.workouttracker.domain.model.SessionMode
 import dev.johboh.workouttracker.domain.session.SessionOps
@@ -35,6 +36,7 @@ class SetTicker(private val sessions: SessionRepo, private val settings: Setting
      * set ids start over in each one.
      */
     suspend fun set(clientId: String, setId: Long, done: Boolean) {
+        DiagnosticsLog.log("workout") { "Asked by the widget or the notification: set #$setId ${if (done) "done" else "not done"}" }
         val options = options(setId)
         val now = clock.now()
         sessions.update { s ->

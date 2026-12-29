@@ -1,5 +1,6 @@
 package dev.johboh.workouttracker.data.net
 
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsLog
 import dev.johboh.workouttracker.domain.format.DomainJson
 import dev.johboh.workouttracker.domain.model.Entry
 import dev.johboh.workouttracker.domain.model.Template
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.HttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -116,7 +118,22 @@ class ApiClient(
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .callTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(::logged)
             .build()
+
+        /** What was asked and how it went, for the diagnostics log. Not what was sent, nor where to. */
+        private fun logged(chain: Interceptor.Chain): okhttp3.Response {
+            val request = chain.request()
+            val start = System.nanoTime()
+            fun say(how: String) = DiagnosticsLog.log("server") { "${request.method} ${request.url.encodedPath}: $how, ${(System.nanoTime() - start) / 1_000_000} ms" }
+            return try {
+                chain.proceed(request).also { say("${it.code}") }
+            } catch (e: IOException) {
+                // Its message has the address.
+                say(e.javaClass.simpleName)
+                throw e
+            }
+        }
 
         /** For a whole history in one go, up or down: more patient than [defaultOkHttp]. */
         fun patientOkHttp(): OkHttpClient = defaultOkHttp().newBuilder()

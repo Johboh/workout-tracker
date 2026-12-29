@@ -37,6 +37,7 @@ import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -226,10 +227,18 @@ class RowerMachinesTest {
 
     @Test fun rowingTheSameAgainIsAnotherSet() {
         connectRower()
+        rule.io { c.diagnosticsLog.setOn(true) }
         rowed()
         sumsUp()
         rule.waitUntil(10_000) { sets()[0].done }
         later(5)
+        val log = rule.io {
+            val file = c.logExport.file()!!
+            c.diagnosticsLog.setOn(false)
+            java.util.zip.ZipInputStream(file.inputStream()).use { it.nextEntry; it.readBytes().decodeToString() }
+        }
+        // Enough to play it again: the summary as it came, what the app made of it, and the set.
+        for (line in listOf("rower    0039 00000000e0f00150c3001e", "rower    Finished: 5000.0 m, 1272.00 s", "set 1 (#", "→ 21:12")) assertTrue("$line in:\n$log", line in log)
         rowed()
         sumsUp(rate = 28)
         rule.waitUntil(10_000) { sets().size == 2 }

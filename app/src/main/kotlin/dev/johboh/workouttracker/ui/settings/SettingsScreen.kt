@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Celebration
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.FitnessCenter
@@ -52,6 +53,7 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
     Health("Health Connect", Icons.Outlined.MonitorHeart),
     Server("Server and sync", Icons.Outlined.CloudSync),
     Transfer("Import and export", Icons.Outlined.ImportExport),
+    Diagnostics("Diagnostics", Icons.Outlined.BugReport),
     App(if (BuildConfig.UPDATES_ITSELF) "About and updates" else "About", Icons.Outlined.Info),
     ;
 
@@ -83,6 +85,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, onOpen: (SettingsP
     val finish by vm.celebrateFinish.collectAsStateWithLifecycle()
     val health by vm.health.collectAsStateWithLifecycle()
     val available by updates.available.collectAsStateWithLifecycle()
+    val logging by LocalContext.current.container.diagnosticsLog.on.collectAsStateWithLifecycle()
     var weighing by rememberSaveable { mutableStateOf(false) }
 
     @Composable
@@ -110,6 +113,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, onOpen: (SettingsP
             if (state.savedUrl.isEmpty()) page(SettingsPage.Server, "Not used: everything is on this phone")
             else page(SettingsPage.Server, SettingsSummary.sync(data.sync, data.waiting), error = data.sync.lastResult is SyncResult.Failed && !data.sync.running)
             page(SettingsPage.Transfer, "Your workouts as a CSV file")
+            page(SettingsPage.Diagnostics, if (logging) "On" else "Off")
             page(SettingsPage.App, SettingsSummary.app(updates.current, available?.versionName))
         }
     }

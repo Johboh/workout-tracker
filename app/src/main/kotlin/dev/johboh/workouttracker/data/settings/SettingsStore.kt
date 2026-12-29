@@ -22,6 +22,9 @@ import kotlinx.serialization.builtins.serializer
 /** The user's settings. */
 class SettingsStore(private val store: DataStore<Preferences>) {
 
+    /** All of it as stored, for the diagnostics log. */
+    internal val all: Flow<Map<Preferences.Key<*>, Any>> = store.data.map { it.asMap() }
+
     /** The server's address, or "" until the user has entered one. */
     val serverUrl: Flow<String> = store.data
         .map { it[SERVER_URL].orEmpty() }

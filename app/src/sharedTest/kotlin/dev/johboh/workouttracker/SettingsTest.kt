@@ -1,6 +1,7 @@
 package dev.johboh.workouttracker
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
@@ -25,6 +26,8 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
@@ -124,6 +127,33 @@ class SettingsTest {
         rule.onNodeWithTag("bodyweight").performTextReplacement("73,5")
         rule.onNodeWithTag("save_bodyweight").performClick()
         says("bodyweight", "73.5 kg · set today")
+    }
+
+    @Test fun theDiagnosticsLogIsOffUntilItIsTurnedOn() {
+        rule.io { c.diagnosticsLog.setOn(false); c.diagnosticsLog.delete() }
+        says("diagnostics", "Off")
+        open("diagnostics")
+        rule.onNodeWithTag("diagnostics").assertIsOff()
+        rule.waitFor(hasTestTag("diagnostics_info") and hasText("Nothing is written down yet."))
+        rule.onNodeWithTag("diagnostics_save").assertIsNotEnabled()
+        rule.onNodeWithTag("diagnostics").performClick()
+        rule.io { c.diagnosticsLog.on.first { it } }
+        rule.waitFor(hasTestTag("diagnostics_info") and hasText("When it gets longer than 10 MB", substring = true))
+        rule.onNodeWithTag("diagnostics").assertIsOn()
+        shot(rule, rule.activity, "settings_diagnostics")
+        back()
+        says("diagnostics", "On")
+        rule.io { c.settings.setBodyweight(81.5, LocalDate.now()) }
+        val text = rule.io {
+            val file = c.logExport.file()!!
+            java.util.zip.ZipInputStream(file.inputStream()).use { it.nextEntry; it.readBytes().decodeToString() }
+        }
+        assertTrue(text, "Workout Tracker ${BuildConfig.VERSION_NAME}" in text)
+        assertTrue(text, "Allowed: Bluetooth" in text)
+        assertTrue("the screens opened:\n$text", Regex("screen +Settings\\n").containsMatchIn(text))
+        assertTrue("rest_seconds 120" in text)
+        assertFalse("81.5" in text)
+        rule.io { c.diagnosticsLog.setOn(false); c.diagnosticsLog.delete() }
     }
 
     @Test fun healthServerAndApp() {

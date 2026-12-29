@@ -66,6 +66,7 @@ fun SettingsPageScreen(page: SettingsPage, vm: SettingsViewModel, onBack: () -> 
             SettingsPage.Health -> HealthConnectPage(vm.health.value)
             SettingsPage.Server -> ServerPage(vm, onOpenSyncStatus)
             SettingsPage.Transfer -> TransferPage(vm::say, onImport)
+            SettingsPage.Diagnostics -> DiagnosticsPage(vm)
             SettingsPage.App -> AppPage()
         }
     }

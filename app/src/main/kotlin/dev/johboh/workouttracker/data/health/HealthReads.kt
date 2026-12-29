@@ -1,6 +1,7 @@
 package dev.johboh.workouttracker.data.health
 
 import android.util.Log
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsLog
 import dev.johboh.workouttracker.data.settings.SettingsStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -34,6 +35,7 @@ class HealthReads(
         }.onFailure { e ->
             if (e is kotlinx.coroutines.CancellationException) throw e
             Log.w(TAG, "Reading Health Connect failed", e)
+            DiagnosticsLog.log("health") { "Reading Health Connect failed: $e" }
         }
     }
 

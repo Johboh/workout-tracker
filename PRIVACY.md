@@ -1,7 +1,7 @@
 # Privacy policy of Workout Tracker
 
 This is the privacy policy of the Android app Workout Tracker, made by [Johboh](https://github.com/Johboh). It was last
-changed on 27 December 2026.
+changed on 29 December 2026.
 
 **In short:** the app has no accounts, no ads and no analytics. What you log stays on your phone, and nothing is sent
 to the maker of the app. If you run a Workout Tracker server of your own, the app sends your workouts there.
@@ -12,7 +12,12 @@ to the maker of the app. If you run a Workout Tracker server of your own, the ap
 - Your body weight, if you enter it, and your settings.
 - What you import from a file. A file you export goes where you choose to save or share it.
 
-Other apps can't read this.
+- The diagnostics log, only if you turn it on in the settings: what you do in the app, the names and numbers in your workouts,
+  the messages from a Concept2 monitor, and what the phone does with the app, such as its model, the screen and the
+  connections going on and off. Comments, notes, your body weight, the chat and the address of your server are left out.
+
+Other apps can't read this. The diagnostics log leaves the phone only when you save it as a file, share it, or send it to your
+own server. It is not part of the backup, and you can delete it on the same page.
 
 ## Health Connect
 
@@ -75,7 +80,7 @@ delete the backup in the settings of your Google account. What is on your own se
 
 ## Children
 
-The app is not made for children in particular, and collects nothing from anyone.
+The app is not made for children in particular, and the maker of the app gets no data from anyone who uses it.
 
 ## Questions and changes
 

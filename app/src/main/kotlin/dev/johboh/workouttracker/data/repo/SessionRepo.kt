@@ -3,6 +3,8 @@ package dev.johboh.workouttracker.data.repo
 import androidx.room.withTransaction
 import dev.johboh.workouttracker.data.db.ActiveSessionEntity
 import dev.johboh.workouttracker.data.db.AppDatabase
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsLog
+import dev.johboh.workouttracker.data.diagnostics.SessionChanges
 import dev.johboh.workouttracker.domain.format.DomainJson
 import dev.johboh.workouttracker.domain.model.Session
 import dev.johboh.workouttracker.domain.model.SessionMode
@@ -31,6 +33,7 @@ class SessionRepo(private val db: AppDatabase, private val clock: Clock) {
         db.withTransaction {
             if (dao.get() != null) return@withTransaction false
             dao.insert(row(s, revision = 0))
+            DiagnosticsLog.log("workout") { SessionChanges.started(s) }
             true
         }
     }
@@ -41,13 +44,19 @@ class SessionRepo(private val db: AppDatabase, private val clock: Clock) {
             val current = dao.get() ?: return@withTransaction null
             val s = decode(current)
             val out = op(s)
-            if (out !== s && out != s) dao.update(row(out, current.revision + 1))
+            if (out !== s && out != s) {
+                dao.update(row(out, current.revision + 1))
+                if (DiagnosticsLog.on) SessionChanges.of(s, out).forEach { DiagnosticsLog.write("workout", it) }
+            }
             out
         }
     }
 
     /** Ends the session without saving anything. */
-    suspend fun discard() = mutex.withLock { dao.delete() }
+    suspend fun discard() = mutex.withLock {
+        dao.delete()
+        DiagnosticsLog.log("workout") { "Discarded" }
+    }
 
     /**
      * Runs [block] with the session inside the session lock and a transaction, for the finish: the
@@ -58,6 +67,7 @@ class SessionRepo(private val db: AppDatabase, private val clock: Clock) {
             val current = dao.get() ?: return@withTransaction null
             val result = block(decode(current))
             dao.delete()
+            DiagnosticsLog.log("workout") { "Finished" }
             result
         }
     }

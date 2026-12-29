@@ -1,5 +1,6 @@
 package dev.johboh.workouttracker.data.rower
 
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsLog
 import dev.johboh.workouttracker.data.repo.SessionRepo
 import dev.johboh.workouttracker.data.settings.SettingsStore
 import dev.johboh.workouttracker.domain.model.Session
@@ -73,6 +74,7 @@ class RowerLink(
      */
     fun link(exerciseId: Long, erg: Erg = Erg.Row) {
         val other = _linked.value != null && erg != _erg.value
+        DiagnosticsLog.log("rower") { "Asked to connect a $erg for exercise #$exerciseId" }
         if (other) rower.disconnect()
         select(exerciseId, erg)
         rower.connect(lastUsed.value.takeIf { !other })
@@ -86,16 +88,22 @@ class RowerLink(
     }
 
     fun unlink() {
+        if (_linked.value != null) DiagnosticsLog.log("rower") { "Let go" }
         _linked.value = null
         rower.disconnect()
     }
 
     /** "Fill set": the piece as it is now into the next set, without waiting for its end. */
-    fun fillNow() = scope.launch { fill(rower.take()) }
+    fun fillNow() = scope.launch {
+        DiagnosticsLog.log("rower") { "Fill set was tapped" }
+        fill(rower.take())
+    }
 
     /** Fills the linked exercise's next set with [piece]; public for the tests (there is no erg in the emulator). */
     suspend fun fill(piece: RowerPiece) {
-        val id = _linked.value ?: return
+        val id = _linked.value
+        DiagnosticsLog.log("rower") { "Into the next set of ${id?.let { "#$it" } ?: "nothing: no exercise is linked"}: ${Math.round(piece.distanceM)} m, ${Math.round(piece.elapsedSec)} s, summary ${piece.summary}" }
+        if (id == null) return
         // The rower's own rest time (its menu), else the default.
         val name = sessions.current()?.blocks?.flatMap { it.exercises }?.firstOrNull { it.id == id }?.name
         val rest = name?.let { settings.restByExercise.first()[it] } ?: settings.restSeconds.first()

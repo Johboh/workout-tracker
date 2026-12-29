@@ -15,6 +15,7 @@ import dev.johboh.workouttracker.MainActivity
 import dev.johboh.workouttracker.R
 import dev.johboh.workouttracker.alerts.SessionNotifications
 import dev.johboh.workouttracker.container
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsLog
 import dev.johboh.workouttracker.data.rower.RowerClient.Status
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,7 @@ class RowerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        DiagnosticsLog.log("rower") { "Service started" }
         val status = container.rowerLink.rower.status
         follow?.cancel()
         follow = scope.launch {
@@ -53,7 +55,10 @@ class RowerService : Service() {
         return START_NOT_STICKY
     }
 
-    override fun onDestroy() = scope.cancel()
+    override fun onDestroy() {
+        DiagnosticsLog.log("rower") { "Service ended" }
+        scope.cancel()
+    }
 
     private fun show(s: Status) {
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
@@ -63,6 +68,7 @@ class RowerService : Service() {
             // Refused by Android (permission withdrawn, or already in the background): the
             // connection goes on for as long as the app is let run.
             Log.w("Rower", "Not kept running", e)
+            DiagnosticsLog.log("rower") { "Not kept running: $e" }
         }
     }
 
@@ -102,7 +108,10 @@ class RowerService : Service() {
         /** Only while the app is on screen: Android refuses it later. */
         fun start(context: Context) {
             runCatching { context.startService(Intent(context, RowerService::class.java)) }
-                .onFailure { Log.w("Rower", "Not kept running", it) }
+                .onFailure {
+                    Log.w("Rower", "Not kept running", it)
+                    DiagnosticsLog.log("rower") { "Service not started: $it" }
+                }
         }
     }
 }

@@ -111,6 +111,10 @@ interface ApiService {
     @POST("suggest")
     suspend fun suggest(@Body body: RequestBody): Response<dev.johboh.workouttracker.data.swap.SwapDto>
 
+    /** The diagnostics log, zipped: the server keeps it as a file. */
+    @POST("app/logs")
+    suspend fun sendLog(@Body body: RequestBody): Response<LogSentDto>
+
     /** What importing a CSV file would do: {"file": base64, "filename"}. Nothing is stored. */
     @POST("import/preview")
     suspend fun importPreview(@Body body: RequestBody): Response<ImportPlanDto>
@@ -131,3 +135,7 @@ interface ApiService {
     @GET("app/latest")
     suspend fun latestRelease(@retrofit2.http.Query("since") since: Long? = null): Response<dev.johboh.workouttracker.data.update.ReleaseDto>
 }
+
+/** The name the server gave the log's file. */
+@kotlinx.serialization.Serializable
+data class LogSentDto(val name: String)

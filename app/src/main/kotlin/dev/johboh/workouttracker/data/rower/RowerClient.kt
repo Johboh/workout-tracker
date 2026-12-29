@@ -20,6 +20,7 @@ import android.os.Looper
 import android.os.ParcelUuid
 import android.util.Log
 import androidx.core.content.ContextCompat
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsLog
 import dev.johboh.workouttracker.domain.rower.FirstLook
 import dev.johboh.workouttracker.domain.rower.FoundMonitor
 import dev.johboh.workouttracker.domain.rower.FoundMonitors
@@ -181,8 +182,11 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
         pending.clear()
     }
 
+    private fun log(text: () -> String) = DiagnosticsLog.log("rower", text)
+
     /** Forgets the piece so far: the next messages start a new one. */
     fun newPiece() {
+        log { "A new piece from here" }
         emitJob?.cancel()
         sent = false
         rowed = false
@@ -195,12 +199,14 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
         emitJob?.cancel()
         sent = true
         _found.value = false
+        log { "The piece so far is taken" }
         return _piece.value.also { out = it }
     }
 
     /** Shows [message] in place of the connection, e.g. when the permission was refused. */
     fun fail(message: String) {
         Log.w(TAG, message)
+        log { "Failed: $message" }
         retry?.cancel()
         giveUp?.cancel()
         _status.value = Status.Failed(message)
@@ -218,7 +224,7 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
             val advertised = result.scanRecord?.serviceUuids?.contains(ParcelUuid(UUID.fromString(Pm5.DISCOVERY_SERVICE))) == true
             val status = _status.value
             if ((status !is Status.Scanning && status !is Status.Choosing) || !(Pm5.isPm5Name(name) || advertised)) return
-            devices[result.device.address] = result.device
+            if (devices.put(result.device.address, result.device) == null) log { "Found $name, ${result.device.address}, signal ${result.rssi}" }
             heard = FoundMonitors.heard(heard, result.device.address, name, result.rssi)
             val again = picked?.let { FoundMonitors.pick(heard, it) }
             when {
@@ -265,6 +271,7 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
         if (manager?.adapter?.isEnabled != true) return fail("Bluetooth is off")
         val device = devices[monitor.address] ?: return fail("The monitor is gone. Try again.")
         first = true
+        log { "Connecting to ${monitor.name}, ${if (waiting) "whenever it is heard" else "now"}, try ${tries + 1}" }
         @Suppress("DEPRECATION") // The replacement needs Android 16; this one works on all.
         gatt = device.connectGatt(appContext, waiting, callback, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, mainHandler)
         if (gatt == null) dropped() else if (!waiting) watch()
@@ -272,7 +279,11 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
 
     private fun watch() {
         watchdog?.cancel()
-        watchdog = scope.launch(Dispatchers.Main) { delay(HANG_MS); dropped() }
+        watchdog = scope.launch(Dispatchers.Main) {
+            delay(HANG_MS)
+            log { "Not ready after ${HANG_MS / 1000} s" }
+            dropped()
+        }
     }
 
     /** The connection ended, or never came about, without being asked to: tries again. */
@@ -304,6 +315,7 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
     /** Its calls come on the main thread ([mainHandler]); those of a connection given up are ignored. */
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            log { "Connection: state $newState, status $status${if (g != gatt) ", of a connection given up" else ""}" }
             if (g != gatt) return
             when (newState) {
                 BluetoothProfile.STATE_CONNECTED -> { watch(); g.discoverServices() }
@@ -313,6 +325,7 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             if (g != gatt) return
+            log { "Services: status $status, ${g.services.size} found" }
             if (status != BluetoothGatt.GATT_SUCCESS) return dropped()
             val service = g.getService(UUID.fromString(Pm5.ROWING_SERVICE))
             if (service == null) {
@@ -329,6 +342,7 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+            log { "Subscribed to ${short(descriptor.characteristic?.uuid.toString())}: status $status" }
             if (g == gatt) writeNext(g)
         }
 
@@ -365,12 +379,21 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    private fun so(metres: Double, sec: Double) = "%.1f m, %.2f s".format(java.util.Locale.ROOT, metres, sec)
+
+    /** "0031" of ce060031-…: what a message is, in Concept2's own document. */
+    private fun short(uuid: String) = uuid.drop(4).take(4)
+
     private fun onMessage(uuid: String, value: ByteArray) {
+        // As it came, so a piece can be played again in a test.
+        log { "${short(uuid)} ${value.joinToString("") { "%02x".format(it) }}" }
         when (uuid.lowercase()) {
             Pm5.GENERAL_STATUS -> Pm5.general(value)?.let { g ->
                 if (first) {
                     first = false
-                    when (FirstLook.of(_piece.value, sent, g)) {
+                    val look = FirstLook.of(_piece.value, sent, g)
+                    log { "First message: $look, state ${g.workoutState}, ${so(g.distanceM, g.elapsedSec)}" }
+                    when (look) {
                         FirstLook.New, FirstLook.RowedMeanwhile -> newPiece()
                         FirstLook.GoesOn, FirstLook.Finished, FirstLook.AlreadyIn -> Unit
                         // Offered, not filled in: it may be someone else's.
@@ -380,6 +403,7 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
                 // A new piece: the last one was sent and the monitor counts from the start again.
                 if (sent && _piece.value.isFollowedBy(g)) newPiece()
                 if (g.rowing) rowed = true
+                if (g.workoutState != _piece.value.general?.workoutState) log { "State ${g.workoutState}, ${so(g.distanceM, g.elapsedSec)}" }
                 _piece.update { it.with(g) }
                 if (Pm5.State.ended(g.workoutState)) emitSoon(SUMMARY_WAIT_MS * 2)
             }
@@ -387,7 +411,10 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
             Pm5.ADDITIONAL_STATUS_2 -> Pm5.additional2(value)?.let { a -> _piece.update { it.with(a) } }
             Pm5.SUMMARY -> Pm5.summary(value)?.let { s ->
                 // Sent again a minute after the end, with the pulse by then: not another piece.
-                if (!sent && (_piece.value.general?.elapsedSec ?: 0.0) == 0.0 && out?.isSamePiece(s) == true) return
+                if (!sent && (_piece.value.general?.elapsedSec ?: 0.0) == 0.0 && out?.isSamePiece(s) == true) {
+                    log { "The last summary again" }
+                    return
+                }
                 _piece.update { it.with(s) }
                 // The calories come in the next message; wait for it a moment.
                 emitSoon(SUMMARY_WAIT_MS)
@@ -413,7 +440,11 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
             if (sent || !p.started) return@launch
             sent = true
             // Still the last one on the monitor, and not a stroke since: it is in a set already.
-            if (!rowed && out?.isSamePiece(p) == true) return@launch
+            if (!rowed && out?.isSamePiece(p) == true) {
+                log { "Finished, but it is in a set already" }
+                return@launch
+            }
+            log { "Finished: ${so(p.distanceM, p.elapsedSec)}" }
             out = p
             _finished.emit(p)
         }

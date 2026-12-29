@@ -6,6 +6,8 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsLog
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsWatch
 import dev.johboh.workouttracker.data.sync.AppWorkerFactory
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -22,6 +24,8 @@ class App : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // First, so the log has what happens while the app starts.
+        DiagnosticsWatch(this, container).start()
         container.syncScheduler.schedulePeriodic()
         container.notifications.createChannel()
         container.alerts.start()
@@ -57,13 +61,17 @@ class App : Application(), Configuration.Provider {
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
+                DiagnosticsLog.log("app") { "On screen" }
                 container.alerts.setForeground(true)
                 container.syncScheduler.onForeground()
                 container.appScope.launch { container.library.lookSometimes() }
                 container.appScope.launch { container.healthReads.run() }
             }
 
-            override fun onStop(owner: LifecycleOwner) = container.alerts.setForeground(false)
+            override fun onStop(owner: LifecycleOwner) {
+                DiagnosticsLog.log("app") { "Not on screen" }
+                container.alerts.setForeground(false)
+            }
         })
     }
 

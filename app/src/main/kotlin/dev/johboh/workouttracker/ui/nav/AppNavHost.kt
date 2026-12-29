@@ -1,6 +1,7 @@
 package dev.johboh.workouttracker.ui.nav
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -8,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavDestination.Companion.hasRoute
 import dev.johboh.workouttracker.container
+import dev.johboh.workouttracker.data.diagnostics.DiagnosticsLog
 import dev.johboh.workouttracker.data.repo.SessionStarter
 import dev.johboh.workouttracker.ui.common.hasServer
 import dev.johboh.workouttracker.ui.history.ExerciseHistoryScreen
@@ -18,6 +20,7 @@ import dev.johboh.workouttracker.ui.workout.SummaryScreen
 import dev.johboh.workouttracker.ui.workout.WorkoutScreen
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -79,6 +82,15 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     val scope = rememberCoroutineScope()
     // The splash waited for the row, so this is known: a workout in progress opens straight away.
     val start = remember { if (hasSession == true) WorkoutRoute else HomeRoute }
+
+    DisposableEffect(nav) {
+        // The name of the screen; what it shows (a workout's id, an exercise) is left out.
+        val log = NavController.OnDestinationChangedListener { _, to, _ ->
+            DiagnosticsLog.log("screen") { to.route.orEmpty().substringBefore('/').substringBefore('?').substringAfterLast('.').removeSuffix("Route") }
+        }
+        nav.addOnDestinationChangedListener(log)
+        onDispose { nav.removeOnDestinationChangedListener(log) }
+    }
 
     // The session gate: while a workout is in progress it is the root, and
     // when it ends (finished or discarded, here or from elsewhere) the workout screens go.
