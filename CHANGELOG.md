@@ -16,6 +16,7 @@ Changes that are not released yet go under `## Unreleased`, at the top.
 - Connect Concept2 is now there for the Bike Erg too: the monitor fills in the set, and shows your pace per 1000 m
 - The texts fit the machine you use: a rower, a Ski Erg or a Bike Erg
 - With both a rower and a Ski Erg in one workout, you can connect to the monitor of each
+- Connect Concept2: a finished row could be filled in twice, and is now always one set
 - The rest timer shows its time on narrow phones too
 - The pace of a set is in minutes and seconds, such as 2:06 /500m instead of 126, and you type it that way too
 - Settings, About and updates: a link to the privacy policy

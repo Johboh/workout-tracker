@@ -47,6 +47,18 @@ class Pm5Test {
         assertEquals(312, s2.calories)
     }
 
+    @Test fun `a finished piece on the monitor is not the next one, whatever its clock says`() {
+        val done = RowerPiece(summary = Pm5.Summary(1272.0, 5000.0, 30, 120, 0, 127.2))
+        fun next(sec: Double, state: Int) = done.isFollowedBy(Pm5.General(sec, 5000.0, 0, state, state == Pm5.State.ROW, 120))
+        for (s in listOf(Pm5.State.WORKOUT_END, Pm5.State.TERMINATE, Pm5.State.LOGGED)) {
+            assertFalse("the summary rounded 1271.96 up", next(1271.96, s))
+            assertFalse(next(1272.04, s))
+        }
+        assertTrue(next(0.0, Pm5.State.WAIT_TO_BEGIN))
+        assertTrue(next(1271.96, Pm5.State.REARM))
+        assertTrue(next(3.0, Pm5.State.ROW))
+    }
+
     @Test fun `a piece becomes a rowing set - km, time, pace, average stroke rate, calories`() {
         var p = RowerPiece()
         assertFalse(p.started)

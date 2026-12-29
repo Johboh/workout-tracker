@@ -146,7 +146,22 @@ data class RowerPiece(
     val finished: Boolean get() = summary != null || general?.workoutState?.let(Pm5.State::ended) == true
 
     /** [s] sums up this piece (the monitor rounds it). */
-    fun isSamePiece(s: Pm5.Summary): Boolean = Math.abs(s.elapsedSec - elapsedSec) <= 0.11 && Math.abs(s.distanceM - distanceM) <= 1.0
+    fun isSamePiece(s: Pm5.Summary): Boolean = isSamePiece(s.elapsedSec, s.distanceM)
+
+    fun isSamePiece(p: RowerPiece): Boolean = isSamePiece(p.elapsedSec, p.distanceM)
+
+    private fun isSamePiece(sec: Double, m: Double) = Math.abs(sec - elapsedSec) <= 0.11 && Math.abs(m - distanceM) <= 1.0
+
+    /**
+     * [g] is about another piece than this one, which is over: the monitor is ready for the next, or rows and counts
+     * from the start again. A finished piece is never another one, although its clock can be a little behind the
+     * summary, which rounds the time.
+     */
+    fun isFollowedBy(g: Pm5.General): Boolean = when {
+        g.workoutState == Pm5.State.WAIT_TO_BEGIN || g.workoutState == Pm5.State.REARM -> true
+        Pm5.State.ended(g.workoutState) -> false
+        else -> g.elapsedSec < elapsedSec
+    }
 
     /** Seconds per 500 m over the piece: the monitor's average, else worked out. */
     val averagePaceSec: Double?

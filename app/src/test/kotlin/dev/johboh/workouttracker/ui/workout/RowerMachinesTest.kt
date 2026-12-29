@@ -171,4 +171,74 @@ class RowerMachinesTest {
         rule.waitFor(hasTestTag("rower_live_${two.id}"))
         assertEquals("still the same connection", 1, shadowOf(bike).bluetoothGatts.size)
     }
+
+    /** What a rower sends about 5000 m in 21:11.96, all the way to its end. */
+    private fun rowed() {
+        says(rower, 0, 0, State.WAIT_TO_BEGIN)
+        for (sec in listOf(1, 600, 1_271)) says(rower, sec * 100, sec * 39, State.ROW)
+        says(rower, TIME, 50_000, State.WORKOUT_END)
+    }
+
+    private fun says(d: BluetoothDevice, cs: Int, dm: Int, state: Int) {
+        val on = state == State.ROW
+        says(d, Pm5.GENERAL_STATUS, le(cs, 3) + le(dm, 3) + byteArrayOf(0, 0, state.toByte(), if (on) 1 else 0, 0) + ByteArray(8))
+        says(d, Pm5.ADDITIONAL_STATUS, le(cs, 3) + le(3_930, 2) + byteArrayOf(31, 0) + le(12_720, 2) + le(12_720, 2) + ByteArray(5))
+        says(d, Pm5.ADDITIONAL_STATUS_2, le(cs, 3) + byteArrayOf(0) + le(170, 2) + le(315, 2) + ByteArray(12))
+    }
+
+    /** Its summary: the time in tenths, here rounded up to 21:12.0. */
+    private fun sumsUp(rate: Int = 30) {
+        says(rower, Pm5.SUMMARY, le(0, 4) + le(127_200, 3) + le(50_000, 3) + byteArrayOf(rate.toByte(), 0, 0, 0, 0, 120, 0, 0) + le(1_272, 2))
+        says(rower, Pm5.SUMMARY_2, le(0, 4) + byteArrayOf(0) + le(0, 2) + byteArrayOf(0) + le(315, 2) + le(170, 2) + ByteArray(7))
+    }
+
+    private fun sets() = rule.io { c.sessions.current() }!!.blocks[0].exercises[0].sets
+
+    private fun connectRower() {
+        val (ex) = workout("Rowing (Machine)")
+        rule.waitFor(hasTestTag("rower_connect_${ex.id}"))
+        rule.onNodeWithTag("rower_connect_${ex.id}").performClick()
+        hear(rower)
+        later(4)
+        answer(rower)
+        rule.waitFor(hasTestTag("rower_live_${ex.id}"))
+    }
+
+    @Test fun aRowIsFilledInOnce_alsoWhenItsSummaryRoundsTheTimeUp() {
+        connectRower()
+        rowed()
+        sumsUp()
+        rule.waitUntil(10_000) { sets()[0].done }
+        // The monitor goes on showing it, by its own clock, and sums it up again a minute later.
+        repeat(3) { says(rower, TIME, 50_000, State.WORKOUT_END); later(2) }
+        repeat(3) { says(rower, TIME, 50_000, State.LOGGED); later(2) }
+        later(60)
+        sumsUp()
+        repeat(3) { says(rower, TIME, 50_000, State.LOGGED); later(2) }
+        assertEquals("one row, one set", 1, sets().size)
+        assertEquals(30.0, sets()[0].values.rpm)
+        assertEquals(1_272, sets()[0].values.timeSec)
+        // It gets ready for the next one, and still shows the last.
+        says(rower, TIME, 50_000, State.REARM)
+        repeat(3) { says(rower, TIME, 50_000, State.LOGGED); later(2) }
+        assertEquals("still that row", 1, sets().size)
+    }
+
+    @Test fun rowingTheSameAgainIsAnotherSet() {
+        connectRower()
+        rowed()
+        sumsUp()
+        rule.waitUntil(10_000) { sets()[0].done }
+        later(5)
+        rowed()
+        sumsUp(rate = 28)
+        rule.waitUntil(10_000) { sets().size == 2 }
+        repeat(3) { says(rower, TIME, 50_000, State.LOGGED); later(2) }
+        assertEquals(listOf(30.0, 28.0), sets().map { it.values.rpm })
+    }
+
+    private companion object {
+        /** 21:11.96, in hundredths. */
+        const val TIME = 127_196
+    }
 }

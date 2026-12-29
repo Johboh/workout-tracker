@@ -110,6 +110,8 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
     @Volatile private var sent = false
     /** The last piece that went out: the monitor repeats its summary a minute later. */
     private var out: RowerPiece? = null
+    /** Strokes were seen since [newPiece]. */
+    private var rowed = false
     /** No message read yet since connecting. */
     @Volatile private var first = true
     private val pending = ArrayDeque<BluetoothGattDescriptor>()
@@ -183,6 +185,7 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
     fun newPiece() {
         emitJob?.cancel()
         sent = false
+        rowed = false
         _found.value = false
         _piece.value = RowerPiece()
     }
@@ -375,8 +378,8 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
                     }
                 }
                 // A new piece: the last one was sent and the monitor counts from the start again.
-                val before = _piece.value
-                if (sent && (g.workoutState == Pm5.State.WAIT_TO_BEGIN || g.workoutState == Pm5.State.REARM || g.elapsedSec < before.elapsedSec)) newPiece()
+                if (sent && _piece.value.isFollowedBy(g)) newPiece()
+                if (g.rowing) rowed = true
                 _piece.update { it.with(g) }
                 if (Pm5.State.ended(g.workoutState)) emitSoon(SUMMARY_WAIT_MS * 2)
             }
@@ -409,6 +412,8 @@ class RowerClient(context: Context, private val scope: CoroutineScope) {
             val p = _piece.value
             if (sent || !p.started) return@launch
             sent = true
+            // Still the last one on the monitor, and not a stroke since: it is in a set already.
+            if (!rowed && out?.isSamePiece(p) == true) return@launch
             out = p
             _finished.emit(p)
         }
