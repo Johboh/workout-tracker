@@ -61,8 +61,8 @@ class HomeTest {
     @After fun restore() = UiTestSetup.restore(rule)
 
     @Test fun upNextStartsTheNextOfTheRotation() {
-        rule.waitFor(hasTestTag("up_next_start"))
-        rule.onNodeWithTag("up_next").assertTextContains("TEST Rotation: Day C", substring = true)
+        // First without the history, which comes a moment later: Day A.
+        rule.waitFor(hasTestTag("up_next") and hasText("TEST Rotation: Day C", substring = true))
         rule.waitFor(hasTestTag("readiness"))
         shot(rule, rule.activity, "home")
         rule.onNodeWithTag("up_next_start").performClick()
@@ -81,8 +81,7 @@ class HomeTest {
     }
 
     @Test fun readinessSaysWhatIsRecoveringAndOpens() {
-        rule.waitFor(hasTestTag("readiness_toggle"))
-        rule.onNodeWithTag("readiness_toggle").assertTextContains("Recovering: Chest · Rested longest: Glutes, Quads", substring = true)
+        rule.waitFor(hasTestTag("readiness_toggle") and hasText("Recovering: Chest · Rested longest: Glutes, Quads", substring = true))
         rule.onNodeWithTag("readiness_toggle").performClick()
         rule.waitFor(hasText("Rested a week or more"))
         rule.onNode(hasText("Glutes 7 d, Quads 7 d")).assertExists()
