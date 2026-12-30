@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -291,7 +292,10 @@ fun ExercisePickerScreen(
                     NewExercise(query.trim(), onNew)
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize().testTag("picker_list")) {
+                // Another search starts at its best match. Else the list stays with the exercise that was on top, which
+                // can be far down now, and the matches are out of sight. After a look at an exercise it is where it was.
+                val place = rememberSaveable(state.filter, saver = LazyListState.Saver) { LazyListState() }
+                LazyColumn(Modifier.fillMaxSize().testTag("picker_list"), state = place) {
                     val f = state.filter
                     val st = suggestState
                     // Not while searching or filtering: then the list is what was asked for.

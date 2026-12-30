@@ -8,6 +8,7 @@ Changes that are not released yet go under `## Unreleased`, at the top.
 - The rest timer and the timer of a plank or another timed exercise can each be muted on their own
 - The timer of a timed exercise also beeps half way, on each side
 - The sound at the end of a timed exercise, and the sounds of an EMOM, are no longer cut off
+- When you search for an exercise, the best matches are always in view
 
 ## 0.5.0
 
