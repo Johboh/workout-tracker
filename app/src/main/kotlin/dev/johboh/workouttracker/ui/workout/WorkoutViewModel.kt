@@ -110,9 +110,11 @@ class WorkoutViewModel(
 
     /** The speakers on the rest bar and the EMOM panel; kept in the settings, for every workout. */
     val restSound: StateFlow<Boolean> = settings.restSound.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val holdSound: StateFlow<Boolean> = settings.holdSound.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val emomSound: StateFlow<Boolean> = settings.emomSound.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     fun toggleRestSound() = viewModelScope.launch { settings.setRestSound(!restSound.value) }
+    fun toggleHoldSound() = viewModelScope.launch { settings.setHoldSound(!holdSound.value) }
     fun toggleEmomSound() = viewModelScope.launch { settings.setEmomSound(!emomSound.value) }
 
     private val _now = MutableStateFlow(clock.now())

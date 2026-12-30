@@ -246,6 +246,8 @@ class SettingsViewModel(
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, Chime.Style.DEFAULT)
     val restSound: StateFlow<Boolean> = settings.restSound
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, true)
+    val holdSound: StateFlow<Boolean> = settings.holdSound
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, true)
     val emomSound: StateFlow<Boolean> = settings.emomSound
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, true)
 
@@ -255,6 +257,10 @@ class SettingsViewModel(
 
     fun setRestSound(on: Boolean) {
         viewModelScope.launch { settings.setRestSound(on) }
+    }
+
+    fun setHoldSound(on: Boolean) {
+        viewModelScope.launch { settings.setHoldSound(on) }
     }
 
     fun setEmomSound(on: Boolean) {

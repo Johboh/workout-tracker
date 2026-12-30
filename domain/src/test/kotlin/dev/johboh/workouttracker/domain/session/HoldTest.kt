@@ -181,16 +181,29 @@ class HoldTest {
         assertNull(s.rest)
     }
 
-    @Test fun `the hold beeps at go, twice to switch sides, and a long tone at the end`() {
+    @Test fun `the hold beeps at go and half way, twice to switch sides, and a long tone at the end`() {
         var s = workout(30)
         s = SessionOps.startHold(s, s.plankSets()[0].id, now = 0, sides = 2)
         val cues = Alerts.upcoming(s, 0).filter { it.hold }.map { it.at to it.kind }
         assertEquals(
-            listOf(2_000L to Alerts.Kind.Beep, 32_000L to Alerts.Kind.DoubleBeep, 37_000L to Alerts.Kind.Beep, 67_000L to Alerts.Kind.LongTone),
+            listOf(
+                2_000L to Alerts.Kind.Beep, 17_000L to Alerts.Kind.Beep, 32_000L to Alerts.Kind.DoubleBeep,
+                37_000L to Alerts.Kind.Beep, 52_000L to Alerts.Kind.Beep, 67_000L to Alerts.Kind.LongTone,
+            ),
             cues,
         )
         assertEquals(32_000L, UpNext.timerEndsAt(s, 10_000))
         assertEquals("Plank 1/1", UpNext.of(s, 10_000)!!.text)
+    }
+
+    @Test fun `half way moves with the time, and a short hold or a stopwatch has none`() {
+        fun beeps(s: Session) = Alerts.upcoming(s, 0).filter { it.kind == Alerts.Kind.Beep }.map { it.at }
+        fun held(sec: Int?) = workout(sec).let { SessionOps.startHold(it, it.plankSets()[0].id, now = 0, sides = 1) }
+        assertEquals(listOf(2_000L, 32_000L), beeps(held(60)))
+        assertEquals(listOf(2_000L, 39_500L), beeps(SessionOps.adjustHold(held(60), 15_000)))
+        assertEquals(listOf(2_000L, 7_000L), beeps(held(10)))
+        assertEquals(listOf(2_000L), beeps(held(9)))
+        assertEquals(listOf(2_000L), beeps(held(null)))
     }
 
     @Test fun `the hold survives a round trip through the stored JSON`() {

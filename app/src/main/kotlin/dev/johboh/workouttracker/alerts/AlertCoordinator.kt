@@ -79,13 +79,13 @@ class AlertCoordinator(
         }
     }
 
-    /**
-     * Plays [alert], with the sound if its timer is not muted: the rest timer's setting for the
-     * rest timer and a held set, the EMOM's for the EMOM.
-     */
+    /** Plays [alert], with the sound if its timer is not muted: rest, a held set and the EMOM each have their setting. */
     private suspend fun play(alert: Alerts.Alert) {
-        val rest = alert.kind == Alerts.Kind.RestDone || alert.hold
-        val sound = if (rest) settings.restSound.first() else settings.emomSound.first()
+        val sound = when {
+            alert.hold -> settings.holdSound
+            alert.kind == Alerts.Kind.RestDone -> settings.restSound
+            else -> settings.emomSound
+        }.first()
         DiagnosticsLog.log("timer") { "Plays ${alert.kind}, sound $sound, ${clock.now() - alert.at} ms after its time" }
         playSound(alert.kind, sound, Chime.Style.of(settings.timerSound.first()))
     }

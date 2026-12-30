@@ -87,4 +87,11 @@ class AlertCoordinatorTest {
         assertEquals(listOf(Kind.LongTone), ended.toList())
         assertEquals("made before it was due", Kind.LongTone, prepared.first())
     }
+
+    @Test fun `rest and a held set are muted each on its own`() = runBlocking {
+        settings.setRestSound(false)
+        hold(3_000, restMs = 3_600)
+        withTimeout(10_000) { while (ended.size < 2) delay(5) }
+        assertEquals(listOf(Kind.LongTone to true, Kind.RestDone to false), started.toList())
+    }
 }

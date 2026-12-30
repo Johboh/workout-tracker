@@ -154,14 +154,23 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     /** The rest timer chimes when it runs out (the speaker on the rest bar). Off: it only vibrates. */
     val restSound: Flow<Boolean> = store.data.map { it[REST_SOUND] ?: true }.distinctUntilChanged()
 
-    suspend fun setRestSound(on: Boolean) = store.edit { it[REST_SOUND] = on }
+    suspend fun setRestSound(on: Boolean) = store.edit {
+        // Up to 0.5.0 the two were one setting: a held set keeps what it had.
+        if (it[HOLD_SOUND] == null) it[HOLD_SOUND] = it[REST_SOUND] ?: true
+        it[REST_SOUND] = on
+    }
+
+    /** A held set's cues chime (the speaker on its timer). Off: they only vibrate. As the rest timer until changed. */
+    val holdSound: Flow<Boolean> = store.data.map { it[HOLD_SOUND] ?: it[REST_SOUND] ?: true }.distinctUntilChanged()
+
+    suspend fun setHoldSound(on: Boolean) = store.edit { it[HOLD_SOUND] = on }
 
     /** An EMOM's cues chime (the speaker on the EMOM panel). Off: they only vibrate. */
     val emomSound: Flow<Boolean> = store.data.map { it[EMOM_SOUND] ?: true }.distinctUntilChanged()
 
     suspend fun setEmomSound(on: Boolean) = store.edit { it[EMOM_SOUND] = on }
 
-    /** The timers' sound (rest and EMOM alike), a Chime.Style id; null until picked (the default). */
+    /** The timers' sound (the same for all of them), a Chime.Style id; null until picked (the default). */
     val timerSound: Flow<String?> = store.data.map { it[TIMER_SOUND] }.distinctUntilChanged()
 
     suspend fun setTimerSound(id: String) = store.edit { it[TIMER_SOUND] = id }
@@ -304,6 +313,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val CELEBRATE = androidx.datastore.preferences.core.booleanPreferencesKey("celebrate_records")
         private val CELEBRATE_FINISH = androidx.datastore.preferences.core.booleanPreferencesKey("celebrate_finish")
         private val REST_SOUND = androidx.datastore.preferences.core.booleanPreferencesKey("rest_sound")
+        private val HOLD_SOUND = androidx.datastore.preferences.core.booleanPreferencesKey("hold_sound")
         private val EMOM_SOUND = androidx.datastore.preferences.core.booleanPreferencesKey("emom_sound")
         private val TIMER_SOUND = stringPreferencesKey("timer_sound")
         private val BARS = stringPreferencesKey("bars")

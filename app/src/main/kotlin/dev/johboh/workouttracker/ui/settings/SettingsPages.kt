@@ -100,6 +100,7 @@ private fun TimersPage(vm: SettingsViewModel) {
     val rest by vm.restSeconds.collectAsStateWithLifecycle()
     val largeRestTimer by vm.largeRestTimer.collectAsStateWithLifecycle()
     val restSound by vm.restSound.collectAsStateWithLifecycle()
+    val holdSound by vm.holdSound.collectAsStateWithLifecycle()
     val getReady by vm.emomGetReady.collectAsStateWithLifecycle()
     val emomSound by vm.emomSound.collectAsStateWithLifecycle()
     val timerSound by vm.timerSound.collectAsStateWithLifecycle()
@@ -136,6 +137,13 @@ private fun TimersPage(vm: SettingsViewModel) {
             restSound, vm::setRestSound, "rest_sound_setting",
         )
     }
+    SettingsGroup("Timed exercises") {
+        SettingsSwitch(
+            "Sounds while you hold",
+            "For a plank, a hang or a stretch: when to start, half way and when the time is up. Also the speaker on that timer. Off, it only vibrates.",
+            holdSound, vm::setHoldSound, "hold_sound_setting",
+        )
+    }
     SettingsGroup("EMOM") {
         SettingsValue(
             "Get-ready",
@@ -153,7 +161,7 @@ private fun TimersPage(vm: SettingsViewModel) {
     }
     SettingsGroup("Sound") {
         SettingsLink(
-            "Timer sound", "${timerSound.label}: when rest is over, and an EMOM's cues.", "timer_sound",
+            "Timer sound", "${timerSound.label}: for the rest timer, timed exercises and EMOMs.", "timer_sound",
             onClick = { picking = true }, opensPage = false,
         )
     }

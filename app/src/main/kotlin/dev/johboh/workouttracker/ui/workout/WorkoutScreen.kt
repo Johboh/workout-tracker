@@ -154,6 +154,7 @@ fun WorkoutScreen(
     val session by vm.session.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val restSound by vm.restSound.collectAsStateWithLifecycle()
+    val holdSound by vm.holdSound.collectAsStateWithLifecycle()
     val emomSound by vm.emomSound.collectAsStateWithLifecycle()
     val weightReminder by vm.weightReminder.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
@@ -376,7 +377,7 @@ fun WorkoutScreen(
             val rest = s.rest
             val hold = s.hold
             if (live && hold != null && ui.target == null) {
-                HoldBar(s, hold, now, vm::stopHold, vm::cancelHold, vm::adjustHold, restSound) { vm.toggleRestSound() }
+                HoldBar(s, hold, now, vm::stopHold, vm::cancelHold, vm::adjustHold, holdSound) { vm.toggleHoldSound() }
             } else if (live && rest != null && ui.target == null && !SessionOps.emomOn(s, now)) {
                 RestBar(rest, now, vm::pauseRest, vm::resumeRest, vm::resetRest, vm::dismissRest, vm::adjustRest, restSound, large = largeRest) { vm.toggleRestSound() }
             }

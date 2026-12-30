@@ -11,6 +11,9 @@ object HoldMath {
     const val ADJUST_MS = 15_000L
     const val MIN_TARGET_MS = 5_000L
 
+    /** A shorter hold has no half-way beep: it would come right after the one at the start. */
+    const val MIN_HALF_MS = 10_000L
+
     enum class Phase { GetReady, Hold, Switch }
 
     /**
@@ -54,6 +57,12 @@ object HoldMath {
 
     /** When the second side starts, once known. */
     fun side2StartsAt(h: HoldTimer): Long? = side1EndsAt(h)?.plus(SWITCH_MS)
+
+    /** When half of a countdown is left, on each side; none for a short one or a stopwatch. */
+    fun halvesAt(h: HoldTimer): List<Long> {
+        val target = h.targetMs?.takeIf { it >= MIN_HALF_MS } ?: return emptyList()
+        return listOfNotNull(h.startsAt, side2StartsAt(h)).map { it + target / 2 }
+    }
 
     /**
      * The time to log when the hold is stopped at [now]: the time held, or for two sides the

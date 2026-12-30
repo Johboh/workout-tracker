@@ -1,6 +1,8 @@
 package dev.johboh.workouttracker.data.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import dev.johboh.workouttracker.data.update.UpdateSource
 import dev.johboh.workouttracker.domain.ServerUrl
 import java.io.File
@@ -91,6 +93,22 @@ class SettingsStoreTest {
         assertTrue(store.restSound.first())
         assertEquals(false, store.emomSound.first())
         assertEquals("bell", store.timerSound.first())
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin()
+    }
+
+    @Test fun `a held set sounds as the rest timer did, until one of them is changed`() = runTest {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val file = PreferenceDataStoreFactory.create(scope = scope) { File(tmp.root, "hold.preferences_pb") }
+        val store = SettingsStore(file)
+        assertTrue(store.holdSound.first())
+        // Muted in 0.5.0, for both.
+        file.edit { it[booleanPreferencesKey("rest_sound")] = false }
+        assertEquals(false, store.holdSound.first())
+        store.setRestSound(true)
+        assertEquals("only the rest timer", true to false, store.restSound.first() to store.holdSound.first())
+        store.setHoldSound(true)
+        store.setRestSound(false)
+        assertEquals(false to true, store.restSound.first() to store.holdSound.first())
         scope.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin()
     }
 

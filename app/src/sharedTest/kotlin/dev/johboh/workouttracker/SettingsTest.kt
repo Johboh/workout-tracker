@@ -56,6 +56,7 @@ class SettingsTest {
         c.settings.setWeightReminder(4)
         c.settings.setRestSeconds(SettingsStore.DEFAULT_REST_SECONDS)
         c.settings.setLargeRestTimer(false)
+        c.settings.setHoldSound(true)
         c.settings.setCelebrateFinish(true)
         c.settings.setBodyweight(SettingsStore.DEFAULT_BODYWEIGHT, LocalDate.now())
     }
@@ -102,6 +103,9 @@ class SettingsTest {
         rule.waitForIdle()
         rule.onNodeWithTag("large_rest_timer").assertIsOn()
         shot(rule, rule.activity, "settings_timers")
+        rule.onNodeWithTag("hold_sound_setting").performScrollTo().assertIsOn().performClick()
+        rule.io { c.settings.holdSound.first { !it } }
+        rule.onNodeWithTag("rest_sound_setting").performScrollTo().assertIsOn()
         rule.onNodeWithTag("timer_sound").performScrollTo().assertIsDisplayed()
         back()
         says("timers", "Rest 2:15")
