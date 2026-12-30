@@ -113,7 +113,7 @@ class AppContainer(context: Context) {
 
     val tones: Tones by lazy { Tones(appContext) }
 
-    val alerts: AlertCoordinator by lazy { AlertCoordinator(appContext, sessions, tones, settings, clock, appScope) }
+    val alerts: AlertCoordinator by lazy { AlertCoordinator(appContext, sessions, tones::play, tones::prepare, settings, clock, appScope) }
 
     val notifications: SessionNotifications by lazy { SessionNotifications(appContext, clock) }
 

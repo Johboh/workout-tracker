@@ -33,7 +33,10 @@ import kotlinx.coroutines.launch
 class AlertCoordinator(
     private val context: Context,
     private val sessions: SessionRepo,
-    private val tones: Tones,
+    /** [Tones.play]: returns when the sound is over. */
+    private val playSound: suspend (Alerts.Kind, Boolean, Chime.Style) -> Unit,
+    /** [Tones.prepare]. */
+    private val prepareSounds: (List<Alerts.Kind>, Chime.Style) -> Unit,
     private val settings: SettingsStore,
     private val clock: Clock,
     private val scope: CoroutineScope,
@@ -63,11 +66,15 @@ class AlertCoordinator(
     /** Plays each alert at its time while the app is visible. Restarted on every session change. */
     private suspend fun playLoop(s: Session) {
         var from = clock.now()
+        val coming = Alerts.upcoming(s, from).map { it.kind }.distinct()
+        if (coming.isNotEmpty()) scope.launch { prepareSounds(coming, Chime.Style.of(settings.timerSound.first())) }
         while (true) {
             val due = Alerts.next(s, from)
             val at = due.firstOrNull()?.at ?: return
             delay((at - clock.now()).coerceAtLeast(0))
-            due.forEach { play(it) }
+            // On its own: the session changes at that very moment (a held set is saved, an EMOM moves on), which
+            // starts this loop again and would cut the sound off.
+            scope.launch { due.forEach { play(it) } }
             from = at + 1
         }
     }
@@ -80,7 +87,7 @@ class AlertCoordinator(
         val rest = alert.kind == Alerts.Kind.RestDone || alert.hold
         val sound = if (rest) settings.restSound.first() else settings.emomSound.first()
         DiagnosticsLog.log("timer") { "Plays ${alert.kind}, sound $sound, ${clock.now() - alert.at} ms after its time" }
-        tones.play(alert.kind, sound, Chime.Style.of(settings.timerSound.first()))
+        playSound(alert.kind, sound, Chime.Style.of(settings.timerSound.first()))
     }
 
     /** Sets one exact alarm for the next alert after [from], or none. */

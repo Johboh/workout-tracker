@@ -9,6 +9,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import dev.johboh.workouttracker.domain.time.Alerts
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.delay
 
 /**
@@ -27,7 +28,14 @@ class Tones(context: Context) {
         }
 
     /** The rendered chimes, made once each. */
-    private val pcm = HashMap<Pair<Alerts.Kind, Chime.Style>, ShortArray>()
+    private val pcm = ConcurrentHashMap<Pair<Alerts.Kind, Chime.Style>, ShortArray>()
+
+    /** Makes the chimes of [kinds] now, so that none is late the first time: it takes a moment. */
+    fun prepare(kinds: List<Alerts.Kind>, style: Chime.Style) = kinds.forEach { rendered(it, style) }
+
+    /** No lock while it is made: a sound that is due must not wait for another one. */
+    private fun rendered(kind: Alerts.Kind, style: Chime.Style): ShortArray =
+        pcm[kind to style] ?: Chime.render(kind, style).also { pcm[kind to style] = it }
 
     /** Plays [kind] in [style] (only the vibration when [sound] is off); returns when it is over. */
     suspend fun play(kind: Alerts.Kind, sound: Boolean = true, style: Chime.Style = Chime.Style.DEFAULT) {
@@ -53,7 +61,7 @@ class Tones(context: Context) {
     }
 
     private fun track(kind: Alerts.Kind, style: Chime.Style): AudioTrack? = try {
-        val data = synchronized(pcm) { pcm.getOrPut(kind to style) { Chime.render(kind, style) } }
+        val data = rendered(kind, style)
         AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
