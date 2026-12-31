@@ -9,7 +9,8 @@ Changes that are not released yet go under `## Unreleased`, at the top.
 - The timer of a timed exercise also beeps half way, on each side
 - The sound at the end of a timed exercise, and the sounds of an EMOM, are no longer cut off
 - When you search for an exercise, the best matches are always in view
-- "Up next" and the muscle readiness are in view when the app starts, not above the top of the list
+- "Up next" is now in the Start button, with what that workout is. Its card on the first page is gone
+- The muscle readiness is in view when the app starts, not above the top of the list
 - In a workout, and when you add exercises to it, you see which exercises work a muscle you trained in the last 2 days. You can turn it off in Settings, Workout
 
 ## 0.5.0

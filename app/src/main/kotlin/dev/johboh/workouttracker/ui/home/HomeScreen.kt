@@ -51,6 +51,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.johboh.workouttracker.R
 import dev.johboh.workouttracker.container
 import dev.johboh.workouttracker.data.repo.Training
+import dev.johboh.workouttracker.domain.session.Rotation
 import dev.johboh.workouttracker.domain.stats.Estimate
 import dev.johboh.workouttracker.ui.common.Formats
 import dev.johboh.workouttracker.ui.common.hasServer
@@ -59,9 +60,6 @@ import dev.johboh.workouttracker.ui.muscles.ReadinessCard
 import dev.johboh.workouttracker.ui.templates.NoTemplates
 import dev.johboh.workouttracker.ui.templates.TemplateList
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -125,7 +123,19 @@ fun HomeScreen(
         },
         floatingActionButton = {
             if (tab == HomeTab.Workouts && templates != null) {
-                StartMenu(onStartEmpty, onLucky.takeIf { server }, onNewTemplate)
+                val next = nextUp?.next
+                StartMenu(
+                    upNext = next?.let { n ->
+                        {
+                            val blocks = templates.orEmpty().firstOrNull { it.id == n.templateId }?.template?.blocks.orEmpty()
+                            UpNextText(n, estimates[n.templateId], blocks.flatMap { b -> b.exercises.map { it.exercise } }.distinct())
+                        }
+                    },
+                    onStartNext = { next?.let { onStartTemplate(it.templateId) } },
+                    onStartEmpty = onStartEmpty,
+                    onLucky = onLucky.takeIf { server },
+                    onNewTemplate = onNewTemplate,
+                )
             }
         },
         bottomBar = {
@@ -174,7 +184,14 @@ fun HomeScreen(
                     modifier = modifier,
                 )
                 else -> TemplateList(templates!!, sort, vm::setSort, onOpenTemplate, modifier.fillMaxSize(), completed, estimates) {
-                    nextUp?.let { NextUpCard(it, it.next?.let { n -> estimates[n.templateId] }, onOpenTemplate, onStartTemplate) }
+                    nextUp?.let {
+                        Text(
+                            Training.weekText(it.week),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("this_week"),
+                        )
+                    }
                     readiness?.let { ReadinessCard(it) }
                 }
             }
@@ -224,9 +241,18 @@ private fun EmptyState(icon: ImageVector, title: String, body: String, modifier:
     }
 }
 
-/** One button for what is not in the list: an empty workout, a generated one, or a new saved one. */
+/**
+ * One button to start: the workout that is up next ([upNext] says which; null when none is), an empty one or a
+ * generated one. And to make a new saved one.
+ */
 @Composable
-private fun StartMenu(onStartEmpty: () -> Unit, onLucky: (() -> Unit)?, onNewTemplate: () -> Unit) {
+private fun StartMenu(
+    upNext: (@Composable () -> Unit)?,
+    onStartNext: () -> Unit,
+    onStartEmpty: () -> Unit,
+    onLucky: (() -> Unit)?,
+    onNewTemplate: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         ExtendedFloatingActionButton(
@@ -238,49 +264,36 @@ private fun StartMenu(onStartEmpty: () -> Unit, onLucky: (() -> Unit)?, onNewTem
         )
         DropdownMenu(open, onDismissRequest = { open = false }) {
             @Composable
-            fun item(text: String, icon: ImageVector, tag: String, onClick: () -> Unit) = DropdownMenuItem(
-                text = { Text(text) },
+            fun item(text: @Composable () -> Unit, icon: ImageVector, tag: String, onClick: () -> Unit) = DropdownMenuItem(
+                text = text,
                 leadingIcon = { Icon(icon, null) },
                 onClick = { open = false; onClick() },
                 modifier = Modifier.testTag(tag),
             )
-            item("Empty workout", Icons.Filled.PlayArrow, "start_empty", onStartEmpty)
+            if (upNext != null) {
+                item(upNext, Icons.Filled.PlayArrow, "start_up_next", onStartNext)
+                HorizontalDivider()
+            }
+            item({ Text("Empty workout") }, Icons.Outlined.FitnessCenter, "start_empty", onStartEmpty)
             // Not a saved workout: generated each time it opens, so it is here, not a list entry.
-            if (onLucky != null) item("I feel lucky", Icons.Outlined.Casino, "lucky_fab", onLucky)
+            if (onLucky != null) item({ Text("I feel lucky") }, Icons.Outlined.Casino, "lucky_fab", onLucky)
             HorizontalDivider()
-            item("Create a saved workout", Icons.Filled.Add, "new_template", onNewTemplate)
+            item({ Text("Create a saved workout") }, Icons.Filled.Add, "new_template", onNewTemplate)
         }
     }
 }
 
-/** "Up next" (the rotation's next workout, or the regular done longest ago) with Start, and this week. */
+/** "Up next" in the Start menu: which workout it is, how long it takes, when it was last done, and its exercises. */
 @Composable
-private fun NextUpCard(n: NextUp, estimateMs: Long?, onOpen: (String) -> Unit, onStart: (String) -> Unit) {
-    val next = n.next
-    Card(
-        onClick = { next?.let { onOpen(it.templateId) } },
-        enabled = next != null,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            disabledContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        modifier = Modifier.fillMaxWidth().testTag("up_next"),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (next != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Up next", style = MaterialTheme.typography.labelMedium)
-                        Text(next.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        val about = listOfNotNull(estimateMs?.let(Estimate::short), next.lastDoneAt?.let { "last done ${Formats.day(it)}" })
-                        if (about.isNotEmpty()) Text(about.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
-                    }
-                    Button(onClick = { onStart(next.templateId) }, modifier = Modifier.testTag("up_next_start")) { Text("Start") }
-                }
-            }
-            Text(Training.weekText(n.week), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("this_week"))
+private fun UpNextText(next: Rotation.Next, estimateMs: Long?, exercises: List<String>) {
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        Text("Up next", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Text(next.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val about = listOfNotNull(estimateMs?.let(Estimate::short), next.lastDoneAt?.let { "last done ${Formats.day(it)}" })
+        if (about.isNotEmpty()) Text(about.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = quiet)
+        if (exercises.isNotEmpty()) {
+            Text(exercises.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = quiet, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
 }

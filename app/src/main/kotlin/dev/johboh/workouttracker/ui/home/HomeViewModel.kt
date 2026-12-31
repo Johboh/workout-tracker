@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** "Up next" and this week, for the card on Home. */
+/** "Up next", for the Start menu, and this week. */
 data class NextUp(val next: Rotation.Next?, val week: Weeks.Week)
 
 class HomeViewModel(

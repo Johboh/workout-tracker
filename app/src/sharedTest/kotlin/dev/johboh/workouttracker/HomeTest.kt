@@ -62,10 +62,12 @@ class HomeTest {
 
     @Test fun upNextStartsTheNextOfTheRotation() {
         // First without the history, which comes a moment later: Day A.
-        rule.waitFor(hasTestTag("up_next") and hasText("TEST Rotation: Day C", substring = true))
         rule.waitFor(hasTestTag("readiness"))
+        rule.waitFor(hasTestTag("this_week"))
         shot(rule, rule.activity, "home")
-        rule.onNodeWithTag("up_next_start").performClick()
+        rule.onNodeWithTag("start_menu").performClick()
+        rule.waitFor(hasTestTag("start_up_next") and hasText("TEST Rotation: Day C") and hasText("Squat"))
+        rule.onNodeWithTag("start_up_next").performClick()
         rule.waitFor(hasTestTag("workout_title"))
         assertEquals("TEST Rotation: Day C", rule.io { c.sessions.current() }!!.name)
     }

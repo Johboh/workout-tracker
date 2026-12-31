@@ -26,14 +26,14 @@ import org.junit.runner.RunWith
 class TemplateListTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
-    /** As the app starts: the workouts are there first, "Up next" and the muscle readiness a moment later. */
+    /** As the app starts: the workouts are there first, the muscle readiness a moment later. */
     @Test fun cardsThatComeLaterAreInView() {
         var late by mutableStateOf(false)
         val items = (1..30).map { TemplateItem("t$it", Template(name = "Workout $it", blocks = emptyList()), null, 0, false) }
         rule.runOnUiThread {
             rule.activity.setContent {
                 TemplateList(items, SettingsStore.SORT_NAME, {}, {}) {
-                    if (late) Text("Up next", Modifier.height(120.dp).testTag("late_card"))
+                    if (late) Text("Muscle readiness", Modifier.height(120.dp).testTag("late_card"))
                 }
             }
         }
