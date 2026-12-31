@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -98,7 +99,13 @@ fun TemplateList(
     // Room below the last one for the Start button.
     LazyColumn(modifier.testTag("template_list"), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "header") {
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = header)
+            // Never without a height: the list skips an item of none, holds on to the next one, and the cards that
+            // come a moment later end up above the top.
+            Column(
+                Modifier.padding(horizontal = 16.dp).heightIn(min = 1.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = header,
+            )
         }
         item(key = "sort") {
             Row(
