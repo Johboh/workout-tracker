@@ -35,10 +35,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.johboh.workouttracker.data.lucky.Lucky
+import dev.johboh.workouttracker.data.muscles.RecoveringMuscles
 import dev.johboh.workouttracker.data.swap.SwapOptionDto
 import dev.johboh.workouttracker.data.swap.SwapSuggestions
 import dev.johboh.workouttracker.domain.stats.Muscles
 import dev.johboh.workouttracker.ui.muscles.BodyFigureImage
+import dev.johboh.workouttracker.ui.muscles.RecoveringLine
 
 /**
  * Swap exercise: the server's suggestions for doing something else instead of [SwapState.exercise].
@@ -53,6 +55,7 @@ fun SwapSheet(
     onRetry: () -> Unit,
     onInfo: (String) -> Unit,
     onDismiss: () -> Unit,
+    recovering: RecoveringMuscles = RecoveringMuscles.NONE,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
@@ -67,7 +70,7 @@ fun SwapSheet(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            state.options.forEachIndexed { i, o -> Option(o, i, onPick, onInfo) }
+            state.options.forEachIndexed { i, o -> Option(o, i, recovering, onPick, onInfo) }
             state.short?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.testTag("swap_short"))
             }
@@ -87,7 +90,7 @@ fun SwapSheet(
 /** One suggestion: name (opens its page: video, figure, instructions), why, how its sets were set, the sets, and its muscles. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Option(o: SwapOptionDto, index: Int, onPick: (SwapOptionDto) -> Unit, onInfo: (String) -> Unit) {
+private fun Option(o: SwapOptionDto, index: Int, recovering: RecoveringMuscles, onPick: (SwapOptionDto) -> Unit, onInfo: (String) -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth().testTag("swap_option_$index"),
@@ -108,6 +111,7 @@ private fun Option(o: SwapOptionDto, index: Int, onPick: (SwapOptionDto) -> Unit
                     if (o.reason.isNotBlank()) {
                         Text(o.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("swap_option_${index}_reason"))
                     }
+                    RecoveringLine(recovering.of(o.exercise), Modifier.testTag("swap_option_${index}_recovering"))
                     if (o.plan.isNotBlank()) {
                         Text(o.plan, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }

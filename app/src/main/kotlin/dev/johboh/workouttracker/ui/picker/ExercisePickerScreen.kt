@@ -67,14 +67,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.johboh.workouttracker.container
 import dev.johboh.workouttracker.data.db.ExerciseEntity
+import dev.johboh.workouttracker.data.muscles.RecoveringMuscles
 import dev.johboh.workouttracker.data.repo.ExerciseRepo
 import dev.johboh.workouttracker.data.repo.HistoryRepo
 import dev.johboh.workouttracker.domain.kinds.KindGuesser
 import dev.johboh.workouttracker.domain.model.ExerciseKind
+import dev.johboh.workouttracker.ui.muscles.RecoveringLine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.stateIn
@@ -208,6 +211,8 @@ fun ExercisePickerScreen(
     multi: Boolean,
     similarTo: String? = null,
     suggestFor: dev.johboh.workouttracker.data.swap.SuggestRequest? = null,
+    /** For a workout done now: mark the exercises whose muscles are still recovering. */
+    showRecovering: Boolean = false,
     /** The exercise the user just made: picked like a tap on it. */
     made: String? = null,
     consumeMade: () -> Unit = {},
@@ -221,6 +226,8 @@ fun ExercisePickerScreen(
     val vm: ExercisePickerViewModel = viewModel {
         ExercisePickerViewModel(context.container.exercises, context.container.history, multi, similarTo, suggestFor, context.container.swaps::suggestAdd)
     }
+    val recovering by remember(showRecovering) { if (showRecovering) context.container.recovering else flowOf(RecoveringMuscles.NONE) }
+        .collectAsStateWithLifecycle(RecoveringMuscles.NONE)
     val suggestState by vm.suggest.state.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val done by vm.done.collectAsStateWithLifecycle()
@@ -305,6 +312,7 @@ fun ExercisePickerScreen(
                                 st = st,
                                 hasWorkout = vm.hasWorkout,
                                 selected = state.selected,
+                                recovering = recovering,
                                 onToggle = vm::toggle,
                                 onInfo = onInfo,
                                 onShowOthers = vm.suggest::showOthers,
@@ -325,7 +333,10 @@ fun ExercisePickerScreen(
                                     if (muscles != null) null else e.categories.firstOrNull(),
                                     state.uses[e.name]?.let { "$it× logged" },
                                 )
-                                Text(parts.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Column {
+                                    if (parts.isNotEmpty()) Text(parts.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    RecoveringLine(recovering.of(e.name), Modifier.testTag("recovering_${e.name}"))
+                                }
                             },
                             leadingContent = if (multi) ({ Checkbox(checked = checked, onCheckedChange = { vm.toggle(e.name) }) }) else null,
                             trailingContent = {
@@ -360,6 +371,7 @@ private fun SuggestSection(
     st: SuggestState,
     hasWorkout: Boolean,
     selected: List<String>,
+    recovering: RecoveringMuscles,
     onToggle: (String) -> Unit,
     onInfo: (String) -> Unit,
     onShowOthers: () -> Unit,
@@ -383,6 +395,7 @@ private fun SuggestSection(
                 supportingContent = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (o.reason.isNotBlank()) Text(o.reason, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        RecoveringLine(recovering.of(o.exercise), Modifier.testTag("suggest_${i}_recovering"))
                         if (o.familiar == Lucky.NEW || o.familiar == Lucky.DONE_BEFORE || o.alsoIn != null) {
                             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 when (o.familiar) {

@@ -35,9 +35,12 @@ import dev.johboh.workouttracker.data.health.HealthSync
 import dev.johboh.workouttracker.data.health.HealthWorkouts
 import dev.johboh.workouttracker.data.library.LocalLibrary
 import dev.johboh.workouttracker.data.muscles.MusclesRepo
+import dev.johboh.workouttracker.data.muscles.RecoveringMuscles
+import dev.johboh.workouttracker.data.muscles.recoveringMuscles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -86,6 +89,9 @@ class AppContainer(context: Context) {
     val lastTime: LastTimeRepo by lazy { LastTimeRepo(api, history) }
 
     val muscles: MusclesRepo by lazy { MusclesRepo(exercises) }
+
+    /** Which exercises work muscles that are still recovering. */
+    val recovering: Flow<RecoveringMuscles> by lazy { recoveringMuscles(history, exercises, settings, clock::now) }
 
     val chat: ChatRepo by lazy { ChatRepo(api, ChatClient(baseUrl = { settings.serverUrl.first() })) }
 

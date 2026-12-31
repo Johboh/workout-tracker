@@ -244,6 +244,8 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
                 title = route.title,
                 multi = route.multi,
                 similarTo = route.similarTo,
+                // Not when planning, or for a workout done before: that is for another day.
+                showRecovering = route.skipRecent,
                 // Adding exercises: Smart shuffle offers some that fit the workout.
                 suggestFor = if (route.multi && hasServer()) dev.johboh.workouttracker.data.swap.SuggestRequest(route.workout, route.templateId, skipRecent = route.skipRecent) else null,
                 onPicked = { names ->

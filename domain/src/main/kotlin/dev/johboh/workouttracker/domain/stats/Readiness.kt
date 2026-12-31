@@ -33,7 +33,21 @@ object Readiness {
 
     fun sets(entries: List<Entry>): List<Set> = entries.map { Set(it.exercise, it.checked ?: it.start, it.warmup) }
 
-    fun of(sets: List<Set>, info: (String) -> Muscles.Info?, now: Long): View {
+    /** A muscle an exercise works that is still recovering, and when it was last worked. */
+    data class Recovering(val muscle: String, val at: Long)
+
+    /** The muscles that are [View.recovering], and when each was last worked. */
+    fun recovering(sets: List<Set>, info: (String) -> Muscles.Info?, now: Long): Map<String, Long> =
+        lastWorked(sets, info, now).primary.filterValues { now - it < RECOVERING_MS }
+
+    /** Of [exercise]'s primary muscles, those in [recovering], the latest worked first. Only for strength. */
+    fun recovering(exercise: Muscles.Info?, recovering: Map<String, Long>): List<Recovering> =
+        if (exercise?.type != Muscles.STRENGTH) emptyList()
+        else exercise.primary.mapNotNull { m -> recovering[m]?.let { Recovering(m, it) } }.sortedByDescending { it.at }
+
+    private class LastWorked(val primary: Map<String, Long>, val secondary: Map<String, Long>)
+
+    private fun lastWorked(sets: List<Set>, info: (String) -> Muscles.Info?, now: Long): LastWorked {
         val primaryAt = HashMap<String, Long>()
         val secondaryAt = HashMap<String, Long>()
         val known = HashMap<String, Muscles.Info?>()
@@ -46,6 +60,13 @@ object Readiness {
             for (m in i.primary) primaryAt.merge(m, at, ::maxOf)
             for (m in i.secondary) secondaryAt.merge(m, at, ::maxOf)
         }
+        return LastWorked(primaryAt, secondaryAt)
+    }
+
+    fun of(sets: List<Set>, info: (String) -> Muscles.Info?, now: Long): View {
+        val last = lastWorked(sets, info, now)
+        val primaryAt = last.primary
+        val secondaryAt = last.secondary
         val recovering = primaryAt.filterValues { now - it < RECOVERING_MS }.keys
         val almost = primaryAt.filterValues { now - it in RECOVERING_MS until ALMOST_MS }.keys +
             secondaryAt.filter { (m, at) -> m !in recovering && now - at < RECOVERING_MS }.keys

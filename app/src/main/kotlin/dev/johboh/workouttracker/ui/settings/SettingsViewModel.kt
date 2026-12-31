@@ -227,6 +227,13 @@ class SettingsViewModel(
         viewModelScope.launch { settings.setWeightReminder(times) }
     }
 
+    val showRecovering: StateFlow<Boolean> = settings.showRecovering
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, true)
+
+    fun setShowRecovering(on: Boolean) {
+        viewModelScope.launch { settings.setShowRecovering(on) }
+    }
+
     val celebrateRecords: StateFlow<Boolean> = settings.celebrateRecords
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, true)
 

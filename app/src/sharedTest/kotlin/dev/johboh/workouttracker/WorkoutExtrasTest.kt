@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.johboh.workouttracker.UiTestSetup.c
 import dev.johboh.workouttracker.UiTestSetup.io
@@ -46,6 +48,7 @@ class WorkoutExtrasTest {
             c.settings.setLargeRestTimer(false)
             c.settings.setRestFor("Squat", null)
             c.settings.setWeightReminder(4)
+            c.settings.setShowRecovering(true)
         }
         UiTestSetup.restore(rule)
     }
@@ -81,6 +84,42 @@ class WorkoutExtrasTest {
         assertEquals(listOf(20.0, 40.0, 60.0, 80.0, 100.0, 100.0), exercise(0).sets.map { it.values.weight })
         rule.waitFor(hasTestTag("set_${exercise(0).sets[1].id}"))
         shot(rule, rule.activity, "warmups")
+    }
+
+    /** Bench Press yesterday: in a workout it says so until its first set, and so does the list to add from. */
+    @Test fun exercisesOfRecoveringMusclesAreMarked() {
+        rule.io {
+            val at = System.currentTimeMillis() - 26 * 3_600_000L
+            c.history.applyServerHistory(
+                listOf(WorkoutSummaryDto(start = at, end = at + 3_600_000L, name = "TEST Push", source = "other-app", sets = 1)),
+                listOf(Entry(workout = "TEST Push", start = at, end = at + 3_600_000L, exercise = "Bench Press", weight = 100.0, reps = 5, checked = at + 60_000L)),
+                complete = true,
+            )
+        }
+        val ex = start("Bench Press", SetValues(weight = 100.0, reps = 5), SetValues(weight = 100.0, reps = 5))
+        rule.io { c.exercises.lookup().ref("Squat").let { ref -> c.sessions.update { SessionOps.addExerciseBlock(it, ref, listOf(SetValues(weight = 100.0, reps = 5))) } } }
+        val line = "recovering_${ex.id}"
+        rule.waitFor(hasTestTag(line))
+        rule.onNode(hasText("Chest trained", substring = true)).assertExists()
+        rule.onNodeWithTag("recovering_${exercise(1).id}").assertDoesNotExist()
+        shot(rule, rule.activity, "recovering")
+
+        rule.onNodeWithTag("workout_list").performScrollToNode(hasTestTag("add_exercise"))
+        rule.onNodeWithTag("add_exercise").performClick()
+        rule.waitFor(hasTestTag("picker_search"))
+        rule.onNodeWithTag("picker_search").performTextInput("bench press")
+        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("recovering_Bench Press"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        shot(rule, rule.activity, "recovering_picker")
+        rule.onNodeWithContentDescription("Back").performClick()
+
+        rule.waitFor(hasTestTag("workout_list"))
+        rule.onNodeWithTag("workout_list").performScrollToNode(hasTestTag(line))
+        rule.io { c.settings.setShowRecovering(false) }
+        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag(line)).fetchSemanticsNodes().isEmpty() }
+        rule.io { c.settings.setShowRecovering(true) }
+        rule.waitFor(hasTestTag(line))
+        rule.onNodeWithTag("tick_${ex.sets[0].id}").performClick()
+        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag(line)).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun restOfItsOwnAndTheLargeTimer() {

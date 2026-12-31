@@ -141,6 +141,11 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         store.edit { it[WEIGHT_REMINDER] = times }
     }
 
+    /** Mark exercises whose main muscles are still recovering, in a workout and when adding to one (default on). */
+    val showRecovering: Flow<Boolean> = store.data.map { it[SHOW_RECOVERING] ?: true }.distinctUntilChanged()
+
+    suspend fun setShowRecovering(on: Boolean) = store.edit { it[SHOW_RECOVERING] = on }
+
     /** A burst of 🎉 on screen when a set ticked in a workout is a personal record (default on). */
     val celebrateRecords: Flow<Boolean> = store.data.map { it[CELEBRATE] ?: true }.distinctUntilChanged()
 
@@ -310,6 +315,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val LARGE_REST_TIMER = androidx.datastore.preferences.core.booleanPreferencesKey("large_rest_timer")
         private val LIVE_BODY = androidx.datastore.preferences.core.booleanPreferencesKey("live_body")
         private val WEIGHT_REMINDER = androidx.datastore.preferences.core.intPreferencesKey("weight_reminder")
+        private val SHOW_RECOVERING = androidx.datastore.preferences.core.booleanPreferencesKey("show_recovering")
         private val CELEBRATE = androidx.datastore.preferences.core.booleanPreferencesKey("celebrate_records")
         private val CELEBRATE_FINISH = androidx.datastore.preferences.core.booleanPreferencesKey("celebrate_finish")
         private val REST_SOUND = androidx.datastore.preferences.core.booleanPreferencesKey("rest_sound")

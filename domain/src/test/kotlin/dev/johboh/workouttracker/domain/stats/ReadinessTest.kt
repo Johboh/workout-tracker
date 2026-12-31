@@ -47,6 +47,21 @@ class ReadinessTest {
         assertTrue(v.recovering.isEmpty() && v.almostReady.isEmpty())
     }
 
+    @Test fun `an exercise's main muscles that are recovering, the latest worked first`() {
+        val at = Readiness.recovering(
+            listOf(Set("Squat", now - 40 * h, false), Set("Deadlift", now - 20 * h, false), Set("Bench Press", now - 60 * h, false), Set("Bench Press", now - 2 * h, true)),
+            library::get, now,
+        )
+        assertEquals(mapOf("Quads" to now - 40 * h, "Glutes" to now - 20 * h, "Hamstrings" to now - 20 * h), at)
+        fun of(name: String) = Readiness.recovering(library[name], at).map { it.muscle }
+        assertEquals(listOf("Glutes", "Quads"), of("Squat"))
+        // 60 h ago, and only a warm-up since.
+        assertEquals(emptyList<String>(), of("Bench Press"))
+        assertEquals(emptyList<String>(), of("Unknown"))
+        // Cardio is never marked.
+        assertEquals(emptyList<String>(), Readiness.recovering(library["Rowing"], mapOf("Lats" to now)).map { it.muscle })
+    }
+
     @Test fun `nothing recent - empty`() {
         assertTrue(of(Set("Unknown", now, false)).isEmpty)
         assertTrue(of().isEmpty)

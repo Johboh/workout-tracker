@@ -121,6 +121,7 @@ import dev.johboh.workouttracker.ui.blocks.PickFor
 import dev.johboh.workouttracker.ui.blocks.Sheet
 import dev.johboh.workouttracker.ui.blocks.blockItems
 import dev.johboh.workouttracker.ui.muscles.MusclesWorked
+import dev.johboh.workouttracker.ui.muscles.RecoveringLine
 import dev.johboh.workouttracker.domain.stats.Muscles
 import dev.johboh.workouttracker.ui.common.Celebration
 import dev.johboh.workouttracker.ui.common.DateTimePickerDialog
@@ -149,13 +150,14 @@ fun WorkoutScreen(
     val context = LocalContext.current
     val vm: WorkoutViewModel = viewModel {
         val c = context.container
-        WorkoutViewModel(c.sessions, c.exercises, c.history, c.templates, c.lastTime, c.settings, c.ticker, c.clock, createSavedStateHandle(), c.swaps::suggest) { c.hasServer.value == true }
+        WorkoutViewModel(c.sessions, c.exercises, c.history, c.templates, c.lastTime, c.settings, c.ticker, c.clock, createSavedStateHandle(), c.swaps::suggest, c.recovering) { c.hasServer.value == true }
     }
     val session by vm.session.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val restSound by vm.restSound.collectAsStateWithLifecycle()
     val holdSound by vm.holdSound.collectAsStateWithLifecycle()
     val emomSound by vm.emomSound.collectAsStateWithLifecycle()
+    val recovering by vm.recovering.collectAsStateWithLifecycle()
     val weightReminder by vm.weightReminder.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
     val liveBody by context.container.settings.liveBody.collectAsStateWithLifecycle(initialValue = true)
@@ -314,6 +316,10 @@ fun WorkoutScreen(
                 Swaps.from(ex)?.let { from ->
                     SwapLine(from, ex.id)
                 }
+                // Until its first set: then it is decided.
+                if (live && ex.sets.none { it.done }) {
+                    RecoveringLine(recovering.of(ex.name), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp).testTag("recovering_${ex.id}"))
+                }
                 // Done on a Concept2: the monitor fills the set.
                 if (live) Erg.of(ex.name, ex.fields)?.let { RowerPanel(ex.id, it) }
                 // The same weight for a while: the next step, one tap away.
@@ -411,6 +417,7 @@ fun WorkoutScreen(
             onRetry = vm.swap::retry,
             onInfo = vm::info,
             onDismiss = vm.swap::close,
+            recovering = recovering,
         )
     }
     ui.dialog?.let { EditDialogs(current, it, vm, onDismiss = vm::dismissDialog) }

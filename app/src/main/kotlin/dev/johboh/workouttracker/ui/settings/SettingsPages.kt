@@ -76,6 +76,7 @@ private fun WorkoutPage(vm: SettingsViewModel) {
     val reminder by vm.weightReminder.collectAsStateWithLifecycle()
     val autoAdvance by vm.autoAdvance.collectAsStateWithLifecycle()
     val liveBody by vm.liveBody.collectAsStateWithLifecycle()
+    val showRecovering by vm.showRecovering.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf(false) }
     SettingsGroup(null) {
         SettingsLink("Weight increase reminder", weightReminderText(reminder), "weight_reminder", onClick = { picking = true }, opensPage = false)
@@ -89,6 +90,11 @@ private fun WorkoutPage(vm: SettingsViewModel) {
             (if (liveBody) "The figure shows the muscles of the sets done so far." else "The figure shows what the whole workout works.") +
                 " The numbers always count the sets done so far.",
             liveBody, vm::setLiveBody, "live_body",
+        )
+        SettingsSwitch(
+            "Show recovering muscles",
+            "In a workout, and when you add exercises to it: a line at an exercise when you trained one of its main muscles in the last 2 days.",
+            showRecovering, vm::setShowRecovering, "show_recovering",
         )
     }
     if (picking) WeightReminderDialog(reminder, onPick = { vm.setWeightReminder(it); picking = false }, onDismiss = { picking = false })

@@ -8,6 +8,7 @@ import dev.johboh.workouttracker.ui.blocks.AddExercises
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.johboh.workouttracker.data.muscles.RecoveringMuscles
 import dev.johboh.workouttracker.data.repo.ExerciseRepo
 import dev.johboh.workouttracker.data.repo.HistoryRepo
 import dev.johboh.workouttracker.data.repo.SessionRepo
@@ -99,6 +100,7 @@ class WorkoutViewModel(
     private val clock: Clock,
     private val handle: SavedStateHandle,
     suggest: suspend (dev.johboh.workouttracker.data.swap.SwapRequest) -> dev.johboh.workouttracker.data.net.ApiResult<dev.johboh.workouttracker.data.swap.SwapDto>,
+    recovering: kotlinx.coroutines.flow.Flow<RecoveringMuscles>,
     /** Smart shuffle asks the server. */
     private val hasServer: () -> Boolean = { true },
 ) : ViewModel(), MenuActions {
@@ -116,6 +118,9 @@ class WorkoutViewModel(
     fun toggleRestSound() = viewModelScope.launch { settings.setRestSound(!restSound.value) }
     fun toggleHoldSound() = viewModelScope.launch { settings.setHoldSound(!holdSound.value) }
     fun toggleEmomSound() = viewModelScope.launch { settings.setEmomSound(!emomSound.value) }
+
+    /** Whose muscles are still recovering from the workouts before this one. */
+    val recovering: StateFlow<RecoveringMuscles> = recovering.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecoveringMuscles.NONE)
 
     private val _now = MutableStateFlow(clock.now())
     val now: StateFlow<Long> = _now.asStateFlow()
